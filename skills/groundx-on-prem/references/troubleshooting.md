@@ -208,6 +208,24 @@ The chart's app pods (`api.yaml`, `golang.yaml`, `celery.yaml`, etc.) ship init 
 
 **Fix.** Check the proxy's target health first, then pinning, then connection limits, before scaling RDS. The metrics, the pool facts, and the sizing rule are in `services-prereqs.md` § 3.2.
 
+### 4.6 OpenSearch certificate verification fails
+
+**Symptom.** `groundx` exits at startup, or `groundx` and `process` OpenSearch calls fail, with `request timed out`. The client reports a rejected OpenSearch certificate as a timeout, so the log does not mention `x509`. GroundX checks OpenSearch against the `ca.crt` in `opensearch-tls`, or in `search.caSecretName` when it is set; images from 0.2.8 to 0.2.9 check it against the `fileAccess.caSecretName` bundle. Check that Secret's `ca.crt` against the node certificate with `openssl verify -CAfile ca.crt node.crt`, and the certificate's names with `openssl x509 -in node.crt -noout -ext subjectAltName`.
+
+**Cause.** One of three:
+
+1. The CA that signed the node certificate is not in the `ca.crt` of the Secret GroundX uses for OpenSearch.
+2. The node certificate's subject alternative name does not match the host GroundX connects to, `<serviceName>-cluster-master.<namespace>.svc.cluster.local` (default `opensearch-cluster-master.<namespace>.svc.cluster.local`).
+3. `opensearch-tls` was re-issued from a different CA than the one in that Secret.
+
+**Fix.** Per cause:
+
+1. Add the CA that signed the node certificate to the `ca.crt` GroundX uses for OpenSearch: `opensearch-tls`, `search.caSecretName` when you use it, or, with images from 0.2.8 to 0.2.9, the `fileAccess.caSecretName` bundle, keeping the public root CAs (`tls-and-certs.md` section 3.2). Then restart `groundx` and `process`.
+2. Re-issue the node certificate with the SAN above and subject `CN=opensearch-node`, update `opensearch-tls`, then restart `opensearch-cluster-master`, `groundx`, `process` in that order.
+3. Compare the issuer of `node.crt` with the CAs in that Secret, put the matching CA into it, then restart `groundx` and `process`.
+
+The fix is always to correct the certificate or the Secret GroundX uses for OpenSearch. See `tls-and-certs.md` section 4.2.
+
 ## 5. Upgrade failures
 
 ### 5.1 `helm upgrade` rejected by schema after chart bump
