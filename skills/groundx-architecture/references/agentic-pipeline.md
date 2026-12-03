@@ -50,13 +50,13 @@ For the full pipeline topology see `overview.md` § 4.5. For the engine taxonomy
 | `summary-api` | Python | CPU | Only when `summary.create=true` (self-hosted mode) | Fronts `summary-inference`; presents the same shape to `summary-client` as a 3rd-party LLM endpoint would |
 | `summary-inference` | Python | **GPU** (no reliable CPU fallback; some LLM models support CPU but it's not architecturally counted on) | Only when `summary.create=true` | The self-hosted LLM |
 
-**X-Ray output shape** (the JSON produced for each document; stored in file storage by `process` and served by `GET /v1/ingest/document/xray/{documentId}`). The architecture skill describes the *shape*; the canonical field-by-field schema is in `groundx-api/guides/05-document-understanding.md` § 5.
+**X-Ray output shape** The `process` stage stores X-Ray JSON in file storage. Read it through `GET /v1/ingest/document/xray/{documentId}`. Fields depend on the file and workflow. See `groundx-api/guides/05-document-understanding.md` § 5 for field and parsing guidance.
 
 | Level | Contains |
 | --- | --- |
 | Document | `fileSummary`, `fileKeywords`, `fileType`, `language`, `sourceUrl` |
 | Section (per chunk's `sectionSummary`) | Section summary (context shared across chunks in the same section) |
-| Chunk | `chunk` ID, `contentType` (`paragraph` / `table` / `figure`), `pageNumbers`, `text` (raw OCR), `suggestedText` (LLM-optimized; same as `search.text`), `boundingBoxes`, `json` (structured content; shape varies by `contentType`), `narrative` (string descriptions aligned with `json[]`; tables and figures only), `multimodalUrl` (image URL for tables and figures) |
+| Chunk | Chunk ID, content type labels, page numbers, bounding boxes, text, and optional enriched text and image links. The `json` objects and `narrative` strings can have different lengths. |
 | Pages | `documentPages[]` — per-page `pageUrl` (rendered page image) and dimensions |
 
 For table and figure chunks, an additional **chunk instruction** step runs first — the LLM generates per-chunk processing instructions that the downstream chunk agents consume. The resulting `json[]` structured content and `narrative[]` descriptions are what those instructions produce.
