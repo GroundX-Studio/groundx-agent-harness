@@ -22,7 +22,7 @@
         "dest": "skills/RESPONSE_STYLE.md"
       },
       {
-        "source": "hooks/hooks.json",
+        "source": "hooks/hooks.public.json",
         "dest": "hooks/hooks.json"
       },
       {
@@ -60,6 +60,10 @@
       {
         "source": "LICENSE",
         "dest": "LICENSE"
+      },
+      {
+        "source": "scripts/hooks/remind-harness-guidance.mjs",
+        "dest": "scripts/hooks/remind-harness-guidance.mjs"
       }
     ],
     "generated": [

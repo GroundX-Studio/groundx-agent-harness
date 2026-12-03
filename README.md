@@ -405,6 +405,18 @@ You can also run the local helper from a checkout of this repository:
 node scripts/doctor.mjs
 ```
 
+## Quiet prompt reminder
+
+The Claude Code and Codex plugins include a short reminder to consider applicable
+Agent Harness guidance on each user prompt. It does not load skills, call services,
+block work or require a visible acknowledgement. The existing startup style hook
+remains separate.
+
+Hook execution requires Node.js on PATH and the client's native trust approval.
+In Codex, use Settings > Hooks or `/hooks` to review the new or updated hooks.
+Skills and MCP remain usable when the reminder is not approved. Native delivery
+has been tested in Codex and Claude Code; Claude Desktop support is unverified.
+
 ## Data Handling
 
 Do not commit customer documents, answer keys, private pilot notes, comparison
