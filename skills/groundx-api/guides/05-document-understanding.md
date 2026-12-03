@@ -86,9 +86,9 @@ and on search results.
 
 ### When to reach for each form
 
-- **Use X-Ray for production code.** It's the supported, schema-stable surface
-  and contains everything the intermediate forms contain plus the document-level
-  rollups. Default to `document_getxray` or the `xrayUrl` field on `document_get`.
+- **Use X-Ray for production document inspection.** It exposes semantic chunks
+  and document-level context when available. Use `document_getxray` or the
+  `xrayUrl` field on `document_get`.
 - **Inspect MAP** when investigating layout-detection or OCR quality — wrong
   bounding boxes, dropped elements, garbled OCR. The MAP shows what the parser
   saw before any chunking or re-contextualization happened.
@@ -111,7 +111,7 @@ header used elsewhere in the API.
 | Inspect the full structure of a specific document | `document_getxray` |
 | Extract all tables or figures from a document | `document_getxray` — filter chunks by `contentType` |
 | Build a document outline or chapter map | `document_getxray` — walk top-level `chunks[]` using `sectionSummary` and `pageNumbers` |
-| Verify what was extracted from a specific page | `document_getxray` — filter top-level `chunks[]` by `pageNumbers` (or use `documentPages[n].chunks`, which mirrors the top-level array filtered to that page) |
+| Verify what was extracted from a specific page | `document_getxray` — filter top-level `chunks[]` by `pageNumbers` (or use `documentPages[n].chunks` for that page's bounding boxes) |
 | Get document-level metadata (summary, keywords, page images) | `document_getxray` |
 
 Use `search_content` for retrieval. Use `document_getxray` when you need the full
@@ -128,9 +128,10 @@ or need spatial/layout information.
 - `document_lookup` filtered by `bucketId`, `groupId`, or `processId`
 - `document_get` by a known `documentId`
 
-The `document_get` response also includes a `xrayUrl` field — a pre-signed URL
-pointing to the X-Ray JSON payload. You can fetch `xrayUrl` directly instead of
-calling `document_getxray` via the API. Both paths return the same data.
+The `document_get` response can include `xrayUrl`. Follow the
+[File access and sharing guide](https://docs.groundx.ai/documentation/fundamentals/file-access-and-sharing)
+when fetching it. A protected `?view=links` URL returns X-Ray JSON with fresh
+links to assets. For stored bytes, use the raw X-Ray download.
 
 ## 4. Calling document_getxray
 
@@ -151,159 +152,50 @@ See §16 in 02-documents.md for the operation reference.
 **Errors:** 400 — invalid document ID format; 401 — API key lacks access to this
 document.
 
-## 5. X-Ray response schema
+## 5. X-Ray response
 
-```
-{
-  fileType        string     — file type of the source document
-  language        string     — language detected on page 1
-  fileKeywords    string     — comma-delimited keyword list for the whole document
-  fileName        string     — name given at ingest
-  fileSummary     string     — auto-generated document summary
-  sourceUrl       string     — hosted URL of the source document
+The REST endpoint returns a JSON object. Use top-level `chunks` to read each
+semantic chunk once. Treat the fields below as optional when reading across
+different formats and workflows. The
+[Document Understanding guide](https://docs.groundx.ai/documentation/guides/x-ray-document-parsing)
+shows an example.
 
-  chunks          array      — PRIMARY: all semantic chunks for the document; always read content from here
-    chunk             string    — unique chunk ID (e.g. "bvzx4u-0")
-    contentType       array     — single-element array: ["paragraph"], ["table"], or ["figure"]
-    pageNumbers       array     — pages where this chunk appears; can span multiple pages
-    text              string    — raw extracted OCR text
-    suggestedText     string    — see §6; format differs by contentType
-    sectionSummary    string    — section-level context; often repeats across consecutive same-section chunks
-    boundingBoxes     array     — spatial coordinates of the chunk on its page(s)
-      pageNumber      number
-      topLeftX        number
-      topLeftY        number
-      bottomRightX    number
-      bottomRightY    number
-      corrected       boolean   — true if GroundX adjusted the coordinate (e.g. for a rotated/landscape page)
-    json              array     — structured content; shape varies by contentType (see §6)
-    narrative         array     — string[]; narrative[i] describes json[i] at the same index (tables and figures only)
-    multimodalUrl     string    — image URL for the element (tables and figures only)
-
-  documentPages   array      — SECONDARY: use only for pageUrl and page dimensions; dimensions vary per
-                               page (a landscape page in a portrait document has swapped width/height —
-                               always look up dynamically, never assume consistent dimensions)
-    pageNumber    number     — 1-indexed page number
-    pageUrl       string     — hosted image of the page (PNG)
-    height        number     — pixel height of page image
-    width         number     — pixel width of page image
-    chunks        array      — duplicate of top-level chunks[] filtered to this page; do not use for content
-}
-```
-
-## 6. Key fields and their uses
-
-**`fileSummary`** — Use for document-level overviews without reading individual chunks.
-Useful for catalogue-style applications that need a one-paragraph description of each
-document.
-
-**`fileKeywords`** — Comma-delimited. Use for topic classification, tag generation, or
-filtering documents before deciding which to retrieve from.
-
-**`documentPages[n].pageUrl`** — Hosted image of the page. Use when you need to display
-or process the original page visually (e.g., multimodal LLM tasks, visual verification).
-
-**`chunks[n].contentType`** — Single-element array indicating the chunk type. There are
-exactly three possible values:
-
-| Value | What is classified as this type |
+| Location | Fields and use |
 |---|---|
-| `["paragraph"]` | Body text, headers, footers, captions, running text — anything that is not a table or figure |
-| `["table"]` | Structured tabular data |
-| `["figure"]` | Charts, illustrations, cover pages, diagrams, images |
+| Document | `fileName`, `fileType`, `language`, and `sourceUrl` identify the source. `fileSummary` and `fileKeywords` can provide document-level context. |
+| `chunks[]` | `chunk` identifies the semantic chunk. `contentType` is an array of labels. `pageNumbers` describes its page coverage. Look for the label you need anywhere in `contentType`. |
+| `chunks[].boundingBoxes[]` | Join each box to its displayed page via `pageNumber`. Use the four corner coordinates and the page's dimensions. `corrected` can indicate that GroundX adjusted the box. A chunk can have multiple boxes on a page and across pages. |
+| `documentPages[]` | Use the one-based `pageNumber`, `pageUrl`, `height`, and `width` for page rendering. Page-level chunks can repeat a top-level chunk with only that page's boxes. |
+| Custom workflow outputs | `customChunkOutputs` and `customSectionOutputs` live on chunks. `customDocumentOutputs` lives on the document. Each map is keyed by workflow step name. |
 
-Note: headers, footers, and captions are `["paragraph"]`, not `["figure"]`. Cover pages are
-`["figure"]`, not `["paragraph"]`.
+## 6. Reading text, tables, and figures
 
-To enumerate only tables across a document: walk top-level `chunks[]`, filter where
-`contentType[0] === "table"`, and read their `json` or `narrative` fields.
+- **`text`** contains extracted text when available and may be empty. Table text
+  can be flattened. **`suggestedText`** contains text prepared for model input when
+  the workflow supplies it. **`sectionSummary`** can repeat across chunks in the
+  same section.
+- **`json`** is an optional array of objects. Paragraph chunks can include an
+  object with a `contents` array of text blocks. Table and figure chunks can
+  include descriptive metadata and data. Inspect each object's keys. Saved
+  table output can contain data in the first object, and an enriched table
+  may omit `json` entirely.
+- **`narrative`** is optional prose split into strings. A table or figure can
+  have a different number of narrative strings and JSON objects. Read the
+  arrays independently.
+- **`multimodalUrl`** is an optional image link for a chunk. Use it for
+  image-based verification when present.
 
-**`chunks[n].suggestedText`** — The same text that appears in `search.text` when this
-chunk is returned by search. Format differs by `contentType`:
-- **`["paragraph"]`** — LLM-optimized markdown prose. Use directly as LLM context.
-- **`["table"]` / `["figure"]`** — A combined string that contains the structured JSON
-  representation of the element followed by narrative text. Both parts are also separately
-  extracted into `json[]` and `narrative[]`. When consuming X-Ray output programmatically,
-  read `json[]` and `narrative[]` directly rather than parsing `suggestedText` for these
-  types.
+For structured workflow results downstream applications should consume, use
+the extraction endpoint in §8.
 
-**`chunks[n].text`** — Raw extracted OCR text. Behavior differs by content type:
-- **`["paragraph"]`** — Always populated. Newlines may be inconsistent; line breaks from
-  the original layout are imperfectly preserved.
-- **`["table"]`** — Always populated, but table structure is flattened: columns are
-  collapsed to space-separated text. Useful for string comparison but not for understanding
-  structure — use `json[]` for structured data.
-- **`["figure"]`** — Usually an empty string `""`. OCR yields nothing useful on figures.
-  Always check before rendering.
+## 7. File types and X-Ray availability
 
-**`chunks[n].json`** — Structured content present on all chunk types, but with different
-shapes depending on `contentType`:
-- **`["paragraph"]`** — Always a single-element array: `[{ "contents": [{ "text": "..." }, ...] }]`.
-  The single outer object holds a `contents` array of text blocks. Less useful than
-  `suggestedText` for most purposes.
-- **`["table"]`** — `json[0]` is always a metadata object (`table_title`, `table_number`,
-  `summary`, `keywords`). Data elements begin at `json[1]`. Table data elements have no
-  `type` discriminator field — infer the element type from which keys are present. Some
-  simple table chunks have only `json[0]` and no data rows; in that case `json[0].summary`
-  describes the entire table.
-- **`["figure"]`** — `json[0]` is always a metadata object (`figure_title`,
-  `figure_number` (may be null), `summary`, `keywords`, `source`, `components`,
-  `relationships`). Visual sub-elements begin at `json[1]`. Never treat `json[0]` as a
-  data row. The `json[0].summary` field is a plain-English description of this specific
-  table or figure — distinct from `sectionSummary`, which describes the surrounding
-  document section.
+Formats such as CSV, TSV, XLSX, JSON, and TXT skip visual layout analysis.
+Handle missing or empty page images and bounding boxes. Text and summaries
+depend on the file and processing workflow. See §2 in
+[Ingest patterns](02-ingest-patterns.md) for the file type list.
 
-**`chunks[n].narrative`** — String array present on table and figure chunks. `narrative[i]`
-is a prose description of `json[i]` at the exact same index — the alignment is exact, do
-not offset by 1. Use when passing visual-element content to an LLM that cannot process
-JSON directly.
-
-**`chunks[n].sectionSummary`** — Contextual summary of the section containing this chunk.
-Present on all chunk types. Frequently repeats identically across many consecutive chunks
-that belong to the same document section — it is section-level context, not chunk-specific.
-For extraction workflows that process chunks in sequence, deduplicate consecutive identical
-values. For chunk-specific descriptions of tables and figures, use `chunks[n].json[0].summary`
-instead.
-
-**`chunks[n].boundingBoxes`** — Spatial coordinates for the chunk on its page(s). A chunk
-can have multiple boxes — both across pages (a chunk spanning pages 3–4 has boxes on each)
-and within a single page (a paragraph spanning two columns has one box per column region).
-Always render all boxes, not just the first. Use `box.pageNumber` to associate each box with
-the correct page image and dimensions from `documentPages`.
-
-**`chunks[n].multimodalUrl`** — Hosted image of an individual table or figure element.
-Always present on `["figure"]` chunks. Present on `["table"]` chunks. Absent on
-`["paragraph"]` chunks. Use when passing a specific visual element to a multimodal model
-for analysis, or as the primary display element for a table or figure in a UI.
-
-## 7. Field presence by contentType
-
-Quick-reference matrix for which fields are populated on each chunk type.
-
-| Field | `["paragraph"]` | `["table"]` | `["figure"]` |
-|---|---|---|---|
-| `text` | ✅ always populated | ✅ always; structure flattened to space-separated | ❌ usually empty `""` |
-| `suggestedText` | markdown prose | serialized JSON + narrative string | serialized JSON + narrative string |
-| `json[]` | `[{ contents: [{text}] }]` single outer element | `json[0]` = metadata; `json[1+]` = data rows (no type discriminator) | `json[0]` = metadata; `json[1+]` = visual sub-elements |
-| `json[0].summary` | ❌ absent | ✅ sometimes | ✅ sometimes |
-| `narrative[]` | ❌ absent | ✅ `narrative[i]` → `json[i]` | ✅ `narrative[i]` → `json[i]` |
-| `sectionSummary` | ✅ | ✅ | ✅ |
-| `multimodalUrl` | ❌ absent | ✅ present | ✅ always present |
-| `boundingBoxes` | ✅ (may have multiple per page for non-contiguous regions) | ✅ (typically one) | ✅ (typically one) |
-
-## 8. File types and X-Ray availability
-
-X-Ray runs on all supported file types, but the visual layout analysis pipeline does
-not apply to non-visual formats. The following file types produce X-Ray data **without**
-the visual bounding box and page image output:
-
-- `csv`, `tsv`, `xlsx`, `json`, `txt`
-
-For these types, `documentPages[n].pageUrl`, `boundingBoxes`, and `multimodalUrl`
-will be absent or empty. `suggestedText`, `sectionSummary`, and `fileSummary` remain
-available. See §2 in 02-ingest-patterns.md for the full file type list.
-
-## 9. Extract results (document_getextract)
+## 8. Extract results (document_getextract)
 
 `document_getextract` returns structured extraction results produced by an attached
 extract workflow. Extraction is separate from X-Ray: X-Ray is the structural document
