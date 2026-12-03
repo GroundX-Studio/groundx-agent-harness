@@ -1,5 +1,5 @@
 {
-  "description": "Load the GroundX plain-English response style.",
+  "description": "Load response style at startup and quietly consider harness guidance on user prompts.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,6 +7,17 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/inject-human-writing-style.mjs\" \"${CLAUDE_PLUGIN_ROOT}/skills/RESPONSE_STYLE.md\""
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/hooks/remind-harness-guidance.mjs\" \"GroundX Agent Harness\"",
+            "timeout": 5
           }
         ]
       }
