@@ -12,7 +12,7 @@ surface for assigning workflows or changing a single workflow step's model endpo
 runtime workflow assignment and workflow-step `engine` configuration, route to
 `groundx-api/references/06-workflows.md` and `groundx-api/guides/09-workflows.md`.
 
-**Mode guard:** this file is on-prem only. Do not use Gemma 3, vLLM, or
+**Mode guard:** this file is on-prem only. Do not use Gemma 4 E4B, vLLM, or
 `eyelevel-gpu-summary` as the answer to a hosted cloud sandbox model question.
 For cloud sandbox defaults, verify the current cloud default from a cloud-mode
 source before naming a model.
@@ -30,7 +30,7 @@ The chart resolves `engines` (via `groundx.engine.settings`) and deploys self-ho
 
 | Option | `summary.existing.serviceType` | URL required? | What it is |
 | --- | --- | --- | --- |
-| **Self-hosted Gemma 3** | unset, or `eyelevel` with no off-cluster URL | n/a (self-hosted) | Bundled vLLM-served Gemma 3 model running on the cluster's GPU node group. Default. No external network egress from the summary path. |
+| **Self-hosted Gemma 4 E4B** | unset, or `eyelevel` with no off-cluster URL | n/a (self-hosted) | Bundled vLLM-served Gemma 4 E4B model running on the cluster's GPU node group. Default. No external network egress from the summary path. |
 | **External OpenAI** | `openai` | optional (default OpenAI endpoint applied) | OpenAI public endpoint (`api.openai.com/v1/chat/completions`). |
 | **External OpenAI base64** | `openai-base64` | optional | OpenAI public endpoint with image data base64-encoded in-request (vs URL-passed). Use when the OpenAI endpoint can't reach the cluster's object store for image fetches. |
 | **External Azure OpenAI** | `azure` | recommended | Azure-hosted OpenAI deployment. URL points at the specific Azure deployment id. |
@@ -52,7 +52,7 @@ The summary engine choice trades off five dimensions. No engine wins on all five
 | **Per-call cost** | Free (after GPU is provisioned). | Pay-per-token. At OpenAI gpt-5-mini rates: ~$1 per million input tokens, ~$3 per million output tokens. Per-document costs scale linearly with document size. |
 | **Trust boundary** | Closed — document content stays inside the cluster. The summary pipeline reads from in-cluster object store and writes back to in-cluster OpenSearch. **Critical for FedRAMP, regulated verticals, and air-gapped deployments.** | Open — document content (preprocessed chunks) leaves the cluster on every summary call. Trust-boundary crossing. See `groundx-architecture/references/summary-service.md` § 6 + `groundx-architecture/references/identity-and-trust.md` § 6.2. |
 | **Latency floor** | Low — GPU inference is in-cluster, sub-second per call after model warm-up. | Network-bound — adds 200–800 ms per call depending on geo + LLM provider load. Cold-start jitter on the LLM side. |
-| **Output quality** | Gemma 3 4B — strong for the summary use case, but a smaller open model than GPT-5 / Claude. | OpenAI / Azure / Anthropic models often outperform Gemma 3 on edge cases. Quality vs cost trade-off, not a winner-take-all. |
+| **Output quality** | Gemma 4 E4B — a small open model, smaller than GPT-5 / Claude. | OpenAI / Azure / Anthropic models often outperform Gemma 4 E4B on edge cases. Quality vs cost trade-off, not a winner-take-all. |
 
 **Two general patterns:**
 
@@ -61,7 +61,7 @@ The summary engine choice trades off five dimensions. No engine wins on all five
 
 ## 3. Field shape per option
 
-### 3.1 Self-hosted Gemma 3 (default)
+### 3.1 Self-hosted Gemma 4 E4B (default)
 
 No `summary.existing` block. Self-hosted is enabled by default:
 
@@ -73,9 +73,11 @@ summary:
     enabled: true                # required; defaults sized for a 48 GB GPU
     deviceUtilize: 0.48          # default; per copy, 2 copies share one GPU
     model:
-      name: google/gemma-3-4b-it
+      name: google/gemma-4-E4B-it
       # dataType, maxInputTokens, maxOutputTokens, maxRequests, swapSpace tunable
 ```
+
+**Upgrading to the 0.3.0 Gemma 4 chart:** earlier charts defaulted to `google/gemma-3-4b-it`, which the new summary-inference image cannot start. The chart now fails to render when `summary.inference.model.name` names a Gemma 3 model; set it to `google/gemma-4-E4B-it` or remove it. Gemma 4 E4B used about 2.6 GiB more GPU memory per worker at `deviceUtilize: 0.48`, leaving less memory for the request cache. The default one worker per pod means about 2.6 GiB more per pod. Two default pods still fit on the tested 48 GB L40S. The default summary model claim also changes, from `summary-model` (20Gi) to `summary-model-40gi` (40Gi), because the download needs about 29 GB while it unpacks: the upgrade creates the new claim, downloads the Gemma 4 E4B archive (`g4e4b-120126`) into it, and removes the old claim. For offline upgrades, follow [model seeding](air-gapped.md#65-model-weight-fetch--hardcoded-egress-at-pod-init). A custom `summary.inference.pvc.name` without an explicit capacity requests 20Gi. On storage that enforces claim size, request `summary.inference.pvc.capacity: 40Gi` or more. Use a new name if the existing claim is too small.
 
 **Cluster prerequisites:**
 - A node in the `eyelevel-gpu-summary` node group with a 48 GB GPU for the default summary values, or a 24 GB GPU with the single-copy values in `cluster-requirements.md` § 2.3 (tested on an NVIDIA A10G only).
@@ -187,7 +189,7 @@ If EyeLevel-hosted summary is part of the procurement bundle, the procurement ma
 | `summary.existing.serviceType: eyelevel` with no off-cluster `url`/`baseUrl` | Engine resolves **local** — self-hosted **stays enabled**. `eyelevel` is the local default, not an external selector. |
 | `summary.existing.apiKey` set inline | Treat as credential — move to `cluster.secrets`-referenced Secret or ESO. See `credentials.md` § 5–§ 6. |
 | External engine selected | Document content leaves the cluster on every summary call. Audit NetworkPolicy egress for the chosen endpoint. Update `groundx-architecture/references/data-residency.md` posture. |
-| No GPU available in the cluster | Forces external engine. Self-hosted Gemma 3 is not viable. (CPU fallback for the summary inference path is not architecturally supported.) |
+| No GPU available in the cluster | Forces external engine. Self-hosted Gemma 4 E4B is not viable. (CPU fallback for the summary inference path is not architecturally supported.) |
 | Self-hosted + want HPA | Enable `cluster.hpa` and `metrics.enabled`, then tune `summary.inference.replicas.{min,max}` and `throughput.services.summary.{api,inference}`. Copies share a GPU by default, so cap `summary.inference.replicas.max` at the copies the summary GPUs hold and give each copy its own GPU through `summary.inference.resources` (`autoscaling.md` § 8). |
 
 ## 5. Workload identity does NOT cover this
@@ -221,7 +223,7 @@ The two-axis decision most deployments face:
 ```
                        Trust boundary closed
                               │
-   self-hosted Gemma 3        │
+   self-hosted Gemma 4 E4B    │
    (regulated, air-gapped)    │
                               │
    ───────────────────────────┼───────────────────────────────

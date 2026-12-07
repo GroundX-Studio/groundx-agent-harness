@@ -44,7 +44,7 @@ Per-question annotation in § 3 shows: the answer's implication, the exact value
 | Red Hat OpenShift | OpenShift Route for ingress (not standard `Ingress` resource); OpenShift Container Storage or external CSI for storage; SCC constraints affect Chainguard image fit. | `cluster.type: openshift`. Often paired with `serviceType: Route` on exposed microservices. |
 | Generic Kubernetes (on-prem) | Deployer-supplied ingress controller; deployer-supplied StorageClass; no workload-identity defaults; usually paired with operator-deployed-dedicated backing services. | `cluster.type: ""` or unset. |
 | Minikube / kind (dev) | Single-node; everything bundled; GPU usually unavailable; ingress via `minikube tunnel` or NodePort. | `cluster.type: minikube`. |
-| Air-gapped on-prem | Same as generic Kubernetes plus image-registry mirroring, getting the model weights on-cluster, and an NVIDIA GPU Operator offline install. **Model-weight mirroring is not the same shape as image mirroring:** the fetch host is hardcoded and there is **no values-based source override**, so the options are pre-seeding the model-cache PVC (not a chart-supported sequence — see `references/air-gapped.md` § 6.5), intercepting `upload.groundx.ai` with internal DNS and trusted TLS, or patching the chart. | `cluster.type: ""` plus `cluster.imagePullSecrets` for mirror, plus per-microservice `image` overrides. Nothing configures the weight source. |
+| Air-gapped on-prem | Same as generic Kubernetes plus image-registry mirroring, getting the model weights on-cluster, and an NVIDIA GPU Operator offline install. **Model-weight mirroring is not the same shape as image mirroring:** the fetch host is hardcoded and there is **no values-based source override**, so the options are pre-seeding the model-cache PVC (follow `references/air-gapped.md` § 6.5 for the Gemma 4 upgrade), intercepting `upload.groundx.ai` with internal DNS and trusted TLS, or patching the chart. | `cluster.type: ""` plus `cluster.imagePullSecrets` for mirror, plus per-microservice `image` overrides. Nothing configures the weight source. |
 
 **Cross-field implications:** Platform choice cascades into § 3.7 (security: Chainguard images often paired with OpenShift / on-prem), § 3.8 (identity: IRSA only on EKS, Workload Identity on AKS / GKE), and § 3.11 (node-group scheme: defaults assume EKS-style labels).
 
@@ -83,7 +83,7 @@ Per-question annotation in § 3 shows: the answer's implication, the exact value
 
 | Option | Implication | Fields pinned |
 | --- | --- | --- |
-| Self-hosted (Gemma 3, default) | Requires GPU per § 3.3. The default values need a 48 GB GPU; a 24 GB card runs one copy with the `cluster-requirements.md` § 2.3 values. No document content leaves the cluster on summary generation. | `summary.api.enabled: true`, `summary.inference.enabled: true`, `summary.inference.model.name`, `summary.inference.deviceUtilize`. |
+| Self-hosted (Gemma 4 E4B, default) | Requires GPU per § 3.3. The default values need a 48 GB GPU; a 24 GB card runs one copy with the `cluster-requirements.md` § 2.3 values. No document content leaves the cluster on summary generation. | `summary.api.enabled: true`, `summary.inference.enabled: true`, `summary.inference.model.name`, `summary.inference.deviceUtilize`. |
 | External — OpenAI | Document content leaves cluster on every summary call. Outbound API key required. Allow egress to `api.openai.com`. | `summary.api.enabled: false`, `summary.inference.enabled: false`, `summary.existing.serviceType: openai`, `summary.existing.apiKey`, `engines.default.engineId`. |
 | External — OpenAI-base64 | Same as OpenAI but base64-encodes image data in-request vs URL. Use when the model endpoint can't reach the cluster's storage. | `summary.existing.serviceType: openai-base64`, `engines.default.engineId`. |
 | External — Azure OpenAI | Same trust-boundary implications as OpenAI; Azure-hosted endpoint. | `summary.existing.serviceType: azure`, `summary.existing.url`, `summary.existing.apiKey`, `engines.default.engineId`. |
@@ -307,7 +307,7 @@ Five named archetypes. When a deployment matches an archetype exactly, the agent
 - 3.1 Target platform → AWS EKS.
 - 3.2 Deployment mode → Full platform.
 - 3.3 GPU availability → Yes; a 48 GB summary GPU for the default summary values, or a 24 GB one with the single-copy values in `cluster-requirements.md` § 2.3.
-- 3.4 Summary engine → Self-hosted (Gemma 3).
+- 3.4 Summary engine → Self-hosted (Gemma 4 E4B).
 - 3.5 Backing services → Cloud-managed across the board (S3 / RDS / ElastiCache / AWS OpenSearch managed / SQS).
 - 3.6 Capability toggles → Extract: per deployment. Workspace: per deployment. OCR: Tesseract default.
 - 3.7 Security → Standard (non-Chainguard).

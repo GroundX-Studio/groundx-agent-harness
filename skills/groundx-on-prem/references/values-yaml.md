@@ -408,9 +408,6 @@ The layout pipeline is a sub-tree of microservices (`layout.api`, `layout.correc
 - **`layout.api`** — CPU microservice. Exposes the layout API. Plus `layout.api.{ingress.* (common ingress shape, see § 5.10), serviceType, timeout, threads, workers}` for external exposure and request tuning.
 - **`layout.inference`** — GPU microservice. Defaults to `nvidia.com/gpu: 1` requests and limits. ~2.5 GB GPU memory per worker+thread (chart default `1 × 6`). For GPU sizing details see `references/cluster-requirements.md` § 2.2 and `references/node-groups.md` § 3. Vision-model-specific fields:
   - **`deviceType`** (string) — `"gpu"` (default) or `"cpu"` for CPU fallback.
-  - **`model.name`** (string) — Hugging Face model identifier (e.g., `google/gemma-3-4b-it`).
-  - **`model.dataType`** (string) — `"bfloat16"`, `"bfloat8"`, etc.
-  - **`model.maxInputTokens`** / **`model.maxOutputTokens`** / **`model.maxRequests`** / **`model.swapSpace`** (int) — vLLM-style tuning knobs.
   - **`pvc.{access, class, name, capacity}`** — Optional PVC for model-weight caching (avoid re-downloading on every pod restart).
   - **`queue`** (string) — Internal queue name override.
   - **`runtimeClassName`** (string) — Kubernetes `runtimeClass`, e.g., `"nvidia"` for the standard GPU Operator runtime, `"nvidia-container-runtime"` on AKS.
@@ -448,7 +445,7 @@ Two flavors of summary execution:
 
 **Flavor A — self-hosted summary stack** (default):
 - `summary.api.enabled: true` — Service-side wrapper around the inference model.
-- `summary.inference.enabled: true` — GPU inference. Gemma 3 model. The default 2 copies at `summary.inference.deviceUtilize: 0.48` are sized for a 48 GB GPU; for a 24 GB card see `references/cluster-requirements.md` § 2.3.
+- `summary.inference.enabled: true` — GPU inference. Gemma 4 E4B model. The default 2 copies at `summary.inference.deviceUtilize: 0.48` are sized for a 48 GB GPU; for a 24 GB card see `references/cluster-requirements.md` § 2.3.
 - `summaryClient` calls the in-cluster `summary-api`.
 
 `summary.api.*` (common pattern) plus:
@@ -463,7 +460,7 @@ Two flavors of summary execution:
 - **`summary.inference.model.{name, dataType, maxInputTokens, maxOutputTokens, maxRequests, swapSpace}`** — vLLM-style tuning. `name` is the Hugging Face model id.
 - **`summary.inference.model.kwargs`** (dict) — Accepted by the schema but read by no chart template on 0.2.7, so it has no effect. It never reached the summary inference server; on chart 0.2.6 it served only as the extract agent's fallback `model_kwargs`. Set extract-side arguments with `extract.agent.model.kwargs` (§ 5.7).
 - **`summary.inference.model.reasoningEffort`** (string) — Per-microservice override of the chart-default reasoning effort.
-- **`summary.inference.pvc.{access, class, name, capacity}`** — Optional PVC for model-weight caching.
+- **`summary.inference.pvc.{access, class, name, capacity}`**. These settings configure the shared summary model cache. On the Gemma 4 chart, the default claim is `summary-model-40gi` at 40Gi. A custom `name` without `capacity` requests 20Gi. When naming a new claim, set `capacity: 40Gi` or more on storage that enforces the requested size.
 - **`summary.inference.queue`** — Internal queue name override.
 - **`summary.inference.runtimeClassName`** — Kubernetes `runtimeClass` for the GPU runtime.
 - **`summary.inference.updateStrategy`** (string) — Deployment update strategy. Set `"Recreate"`: summary requests no GPU, so the default rolling update starts a new copy beside the old one, and on a GPU the running copies already fill the new copy fails to load. With `Recreate` summary is down for the drain time plus model load on each upgrade that changes the summary pod (the drain applies on the 0.2.8 chart line and later; see the ranker and summary inference grace period entry in § 5.2). See `references/upgrades.md` § 8.

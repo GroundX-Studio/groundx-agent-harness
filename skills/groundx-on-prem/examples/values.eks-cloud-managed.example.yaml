@@ -6,7 +6,7 @@
 # Retrieval DB: AWS OpenSearch Service
 # Queue: AWS SQS
 # Workload identity: IRSA bound to serviceAccount.name
-# Summary engine: self-hosted Gemma 3; the default summary values are sized for a 48 GB GPU (g6e.xlarge, the bundled Terraform summary default)
+# Summary engine: self-hosted Gemma 4 E4B; the default summary values are sized for a 48 GB GPU (g6e.xlarge, the bundled Terraform summary default)
 # Ingress: AWS Load Balancer Controller (ALB)
 # Observability: kube-prometheus-stack via ServiceMonitor + HPA on
 

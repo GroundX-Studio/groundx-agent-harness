@@ -13,7 +13,7 @@ End-to-end ingest of a document flows through the cluster like this:
 3. `upload` / `queue` / `pre-process` / `process` consume queue messages and orchestrate the pipeline. Process state is held in the **cache** and the **relational DB**.
 4. The **layout sub-pipeline** (`layout-api` → `layout-process` → `layout-inference` (GPU) → `layout-correct` → `layout-ocr` → `layout-map` → `layout-save`) extracts the document's visual structure. `layout-inference` is the vision model; `layout-ocr` is Tesseract by default (or Google Cloud Vision when `gcv.json` is provided).
 5. The **ranker pair** (`ranker-api` + `ranker-inference` (GPU)) generates retrieval-time signals.
-6. The **summary stack** (`summary-client` orchestrator + `summary-api` + `summary-inference` (GPU, Gemma 3)) generates context summaries — *only if* `summary.api.enabled: true` + `summary.inference.enabled: true`. When `false`, `summary-client` calls an external LLM instead.
+6. The **summary stack** (`summary-client` orchestrator + `summary-api` + `summary-inference` (GPU, Gemma 4 E4B)) generates context summaries — *only if* `summary.api.enabled: true` + `summary.inference.enabled: true`. When `false`, `summary-client` calls an external LLM instead.
 7. Chunked output (JSONL) lands in the **retrieval DB** (OpenSearch); X-Ray files land in the **object store**; process metadata closes out in the **relational DB**.
 8. Search and RAG queries hit `groundx` directly and read from the retrieval DB plus the object store.
 

@@ -64,7 +64,7 @@ Each GPU microservice has a worker+thread model. Resource sizing is per worker+t
 
 ### 4.3 `summary-inference` (only when `summary.api.enabled: true` + `summary.inference.enabled: true`)
 
-- **GPU required.** Does not run on CPU. The model in use is **Gemma 3**.
+- **GPU required.** Does not run on CPU. The default model is **Gemma 4 E4B** (`google/gemma-4-E4B-it`).
 - **Default sizing needs a 48 GB GPU.** The chart runs 2 copies at `summary.inference.deviceUtilize: 0.48` each, and both share one GPU because `summary-inference` does not request `nvidia.com/gpu` by default. One 24 GB GPU cannot run both copies; for a 24 GB card use the single-copy values in `references/cluster-requirements.md` § 2.3.
 - Disable this microservice by setting `summary.api.enabled: false` + `summary.inference.enabled: false` and pointing `summary-client` at an external LLM — see `groundx-architecture/references/summary-service.md` for the engine taxonomy and the trust-boundary implications.
 
@@ -107,7 +107,7 @@ With no overrides, a default deployment lands:
 - The API + orchestration golang microservices.
 - The layout pipeline (with GPU-default `layout-inference`).
 - The ranker pair (with GPU `ranker-inference`).
-- The summary stack (with GPU `summary-inference` and Gemma 3) — because `summary.api.enabled: true` + `summary.inference.enabled: true` is the default.
+- The summary stack (with GPU `summary-inference` and Gemma 4 E4B) — because `summary.api.enabled: true` + `summary.inference.enabled: true` is the default.
 - All five surrounding services in operator-deployed-dedicated mode (MinIO AIStor, Percona MySQL, Redis, OpenSearch, Kafka via Strimzi).
 - No extraction microservice (until `extract.enabled=true`).
 - No workspace runner (until `workspace.enabled=true`).

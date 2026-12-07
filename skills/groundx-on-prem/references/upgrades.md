@@ -101,6 +101,8 @@ Before running `helm upgrade`:
 
 7. **Plan the database migration Job.** On published charts 0.2.7 to 0.2.9 every upgrade runs a migration Job with a fixed deadline, and Argo CD never runs it. Follow § 2.2 before the upgrade window, and § 2.3 on a later chart.
 
+8. **Prepare self-hosted summary inference for Gemma 4 when targeting 0.3.0.** Remove an explicit Gemma 3 model name or set `summary.inference.model.name: google/gemma-4-E4B-it`. Update any `summary.inference.image` override to the compatible 0.3.0 image. The chart replaces the default 20Gi claim with `summary-model-40gi`. On storage that enforces the requested size, request at least 40Gi. Give an undersized custom claim a new name to avoid resizing it. Plan for the model download or offline seeding during the upgrade. Gemma 4 uses more GPU memory per worker and leaves less room for long requests. Review [engine migration and sizing](engines.md) and [offline model seeding](air-gapped.md#65-model-weight-fetch--hardcoded-egress-at-pod-init) before upgrading.
+
 ### 2.1 Certificate verification and private CAs (0.2.8 chart line)
 
 GroundX Go service images that include the GX-130 change verify the TLS certificate of every HTTPS and Redis TLS endpoint they call. Before upgrading to a chart that runs those images, check each endpoint:

@@ -6,7 +6,7 @@
 # Retrieval DB: chart-bundled OpenSearch (no managed equivalent on Azure)
 # Queue: chart-bundled Strimzi
 # Workload identity: Azure Workload Identity bound to serviceAccount.name
-# Summary engine: external Azure OpenAI (or self-hosted Gemma 3 if NC/ND nodes available)
+# Summary engine: external Azure OpenAI (or self-hosted Gemma 4 E4B if NC/ND nodes available)
 # Image variant: Chainguard
 # NVIDIA GPU Operator: requires runtimeClass: nvidia-container-runtime on AKS
 
@@ -89,7 +89,7 @@ stream:
 
 # ---------- External Azure OpenAI summary engine ----------
 #
-# If self-hosted Gemma 3 is preferred (defaults sized for a 48 GB GPU on an NC/ND-series node; 24 GB values: references/cluster-requirements.md § 2.3):
+# If self-hosted Gemma 4 E4B is preferred (defaults sized for a 48 GB GPU on an NC/ND-series node; 24 GB values: references/cluster-requirements.md § 2.3):
 #   summary:
 #     api: { enabled: true }
 #     inference: { enabled: true }
