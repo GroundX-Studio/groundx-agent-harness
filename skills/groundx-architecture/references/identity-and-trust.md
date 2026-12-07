@@ -95,7 +95,7 @@ This describes source support, not enabled deployment or vendor acceptance. API 
 operations issue links/reservations; bytes stream through the file gateway or directly
 to native storage, not MCP or a buffered Lambda API route. Read
 `groundx-api/references/13-file-access.md` for caller semantics and
-`groundx-on-prem/references/private-file-access.md` for deployment prerequisites.
+[`file-access.md`](../../groundx-on-prem/references/file-access.md) for deployment prerequisites.
 
 Worker `ContainerUploadSettings.public_read` is separate from customer file
 policies. It defaults to `True` and controls anonymous downloads when creating a
@@ -105,6 +105,12 @@ customer authorization. Read `groundx-on-prem/references/file-access.md` for the
 operator setting and original-image read requirements. Internal reads must use
 existing document authorization and service storage credentials. Signed storage
 links use their own authorization; a denied link must not be retried with service credentials.
+
+Internal readers use service storage clients. URL-based model requests can use
+native storage grants for owned public and protected images, with URL reuse in
+main Redis and expiration bounded by the document policy and signing credentials.
+The shared implementation requires compatible releases and deployment acceptance;
+see [`native image delivery`](../../groundx-on-prem/references/file-access.md#native-image-delivery).
 
 Configured current and historical delivery roots identify one bucket and storage
 namespace. They do not grant account or task/document access. Operators supply
