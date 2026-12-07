@@ -45,6 +45,25 @@ bounded HTTP transport; a denied grant must never fall back to service credentia
 Resolved ownership still requires the caller's existing task/document and original
 source checks. `public_read` and remote HTTP allowlists do not authorize native reads.
 
+The shared native image implementation in
+[SDK #125](https://github.com/eyelevelai/groundx-python/pull/125) adds
+`Upload.sign_get(reference, ttl_seconds)` and `FileLinkCache` beside existing upload
+code. These helpers are available in SDK 4.2.1; consuming workers still require
+compatible images and deployment acceptance. Sign through existing S3/MinIO/S4 adapters after
+the caller's task/document checks. Keep the effective policy lifetime and earlier
+credential expiry, without an image-only one-hour cap.
+
+`signing_endpoint` selects a model-reachable native address; do not infer it from
+the private `storage_endpoint`. S3 without it retains its existing SDK route;
+the extraction worker keeps its MinIO/S4 public or protected fallback without an
+explicit HTTPS signing endpoint and local credentials. `FileLinkCache` accepts the
+existing main Redis client, not metrics Status, and shares the Go worker's key/value
+format. Both clients must use the same Redis host, port and database.
+Cache failure retains ordinary signing. Keep source references, provider
+formats and byte clients unchanged. See
+[`native image delivery`](../../groundx-on-prem/references/file-access.md#native-image-delivery)
+for endpoint selection and deployment checks.
+
 On-prem operators configure `fileAccess.trustedOrigins`; the chart renders
 `upload.url_aliases` alongside layout's existing `uploadReplaceURL` and Go YAML
 settings, even with the gateway disabled. Read

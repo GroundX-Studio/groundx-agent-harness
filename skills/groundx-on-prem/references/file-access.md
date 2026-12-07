@@ -25,6 +25,44 @@ accept the current document's original PNG/JPG source and generated pages/crops.
 Do not toggle the flag to bypass a failed image check. Verify full public/protected
 image extraction, not only chart rendering or file downloads.
 
+## Native image delivery
+
+The shared signer/cache changes require a compatible SDK, worker and chart release.
+SDK 4.2.1 includes the helpers from
+[SDK #125](https://github.com/eyelevelai/groundx-python/pull/125).
+The deployment changes are in
+[chart #201](https://github.com/eyelevelai/groundx-on-prem/pull/201).
+Build consuming workers with the compatible published SDK. SDK publication alone
+does not prove installed support or live acceptance.
+
+Authorized internal reads use existing S3, MinIO/AIStor or S4 clients. For owned
+public and protected images, URL-based model requests can use native signed GETs,
+so storage serves image bytes directly rather than FileAccess. For inherited
+extraction storage, the chart passes `fileAccess.signingEndpoint` when enabled,
+otherwise `file.signingEndpoint`, as SDK `upload.signing_endpoint`. A distinct
+extraction store does not inherit the primary store's signing endpoint.
+`storageEndpoint` and storage TLS do not implicitly select a model route.
+Without a signing endpoint, S3 retains its SDK route and MinIO/S4 retain their
+existing public or protected fallback.
+
+Keep the existing provider transport: URL providers receive native links,
+inline/Base64/PIL keeps direct byte reads, and Bedrock retains S3 references or
+embedded non-S3 bytes. Existing HTTPS requirements remain. Caller-supplied native
+grants and external URLs are not re-signed.
+
+The document lifetime applies, shortened by credential expiry, without a separate
+one-hour image cap. Go workers and the SDK reuse URLs through existing main
+Redis clients, not metrics or per-image pools. Both clients must use the same
+Redis host, port and database. If Celery's queue
+database differs, its existing `CELERY_RESULT_BACKEND` setting on API and worker
+can select the Go cache database without moving broker queues. Task results also
+move, so drain active work first. The chart's inherited broker already uses database 0.
+Cache failure retains signing; saved references, policies and bucket permissions
+stay unchanged. Before rollout,
+verify repeated URLs, direct native downloads with no FileAccess image bytes,
+unchanged dev extraction/RAG and Redis memory/connections. Qualify each claimed
+backend independently; Azure/GKE deployment does not add Blob/GCS storage support.
+
 ## Storage delivery aliases
 
 Use the single operator setting `fileAccess.trustedOrigins` for historical HTTPS
