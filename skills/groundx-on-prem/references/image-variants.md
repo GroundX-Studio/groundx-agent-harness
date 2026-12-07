@@ -26,7 +26,7 @@ Everything else — image paths, pull secrets, dependency images, other runtime 
 
 1. Override each pod's `image:` field to a Chainguard-tagged image.
 2. Add `chainguard-pull-secret` (or your equivalent) to `cluster.imagePullSecrets`.
-3. Optionally override `busybox.image` and dependency-operator images.
+3. Optionally override `busybox.image` (from chart 0.3.0 the image must include `flock`, § 7) and dependency-operator images.
 
 The upstream chart ships a reference set under `src/groundx/values/chainguard/` — six files. Treat that directory as the canonical recipe. It has no file for MinIO AIStor, the object store this guide installs; its two MinIO files are unchanged legacy seeds for community MinIO.
 
@@ -34,7 +34,7 @@ The upstream chart ships a reference set under `src/groundx/values/chainguard/` 
 
 | File | What it covers |
 | --- | --- |
-| `values.yaml` | Core chart: `imageType: chainguard`, `cluster.imagePullSecrets: [chainguard-pull-secret]`, `busybox.image: cgr.dev/eyelevel.ai/busybox-fips:latest` (the cgr.dev busybox is the *canonical* Chainguard choice; the standard `public.ecr.aws/c9r4x6y5/eyelevel/busybox:latest` also works with `imageType: chainguard` and is what `values.aks.yaml` uses), `cache.image: cgr.dev/eyelevel.ai/redis-fips:v8.2.3`, plus per-pod `image:` overrides for `groundx`, `layout.{api,correct,inference,map,ocr,process,save}`, `layoutWebhook`, `preProcess`, `process`, `queue`, `summaryClient`, `upload`. |
+| `values.yaml` | Core chart: `imageType: chainguard`, `cluster.imagePullSecrets: [chainguard-pull-secret]`, `busybox.image: cgr.dev/eyelevel.ai/busybox-fips:latest` (the cgr.dev busybox is the *canonical* Chainguard choice; the standard `public.ecr.aws/c9r4x6y5/eyelevel/busybox:latest` also works with `imageType: chainguard` and is what `values.aks.yaml` uses; from chart 0.3.0 either image must include `flock`, § 7), `cache.image: cgr.dev/eyelevel.ai/redis-fips:v8.2.3`, plus per-pod `image:` overrides for `groundx`, `layout.{api,correct,inference,map,ocr,process,save}`, `layoutWebhook`, `preProcess`, `process`, `queue`, `summaryClient`, `upload`. |
 | `values.nvidia.yaml` | NVIDIA GPU operator: `operator.runtimeClass: nvidia-container-runtime`. |
 | `values.minio.operator.yaml` | Legacy community MinIO **operator** image substitution, unchanged; this guide no longer installs community MinIO. Pull secret `chainguard-pull-secret`. |
 | `values.minio.tenant.yaml` | Legacy community MinIO **tenant** image substitution, unchanged. Pull secret. |
@@ -124,6 +124,8 @@ busybox:
 ```
 
 Helper at `_helpers/main.tpl:50–56`. Default fallback is `{prefix}/eyelevel/busybox:1.0.0`.
+
+From chart 0.3.0 the inference `download-model` init container also needs `flock` in this image: without it, a pod that has to download its model exits 1 at once with a message naming `flock`. Confirm any override, including `busybox-fips`, provides `flock` (`upgrades.md` § 13).
 
 ## 8. Cross-field implications
 

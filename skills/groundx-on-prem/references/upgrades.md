@@ -28,6 +28,8 @@ The upgrade is idempotent — Helm compares the existing release to the new char
 
 Before running `helm upgrade`:
 
+For an upgrade or rollback while an inference model is still downloading, see § 13 (Inference model downloads) before you start.
+
 0. **Confirm this is not a downgrade — do this first.** This is the only path with a deployed version to compare against; `install-flow.md` § 3.5.1 routes every brownfield cluster here, so the check belongs at the top of this list rather than in the fresh-install flow. Using the release and namespace discovered in § 3.5.1:
 
     The deployed release, its namespace and its chart version all come from the cluster-wide, all-status, paginated, chart-matched `helm list -A --all` search in `install-flow.md` § 3.5.1 — reuse its complete output rather than re-querying here. (It deliberately avoids `helm get metadata`, which needs Helm 3.13 while this skill supports v3.8+.)
@@ -319,6 +321,7 @@ helm rollback groundx <revision-number> -n eyelevel
 
 Helm's rollback replays the previous chart + values + release-state. Caveats:
 
+- **Inference model downloads.** Before a rollback while a model is still downloading, see § 13 (Inference model downloads).
 - **PVCs are not rolled back.** Data written during the failed upgrade stays. If schema migrations ran on MySQL or OpenSearch, those are not reverted by `helm rollback`.
 - **External backing services are not rolled back.** Cloud-managed services and existing-infra databases follow their own rollback procedures.
 - **Config-resource rollback IS supported** — the previous ConfigMap or Secret content is reinstated, and the corresponding hash annotation triggers a fresh rollout. Rolling `0.2.7` back to `0.2.6` also reverts the § 3.5 kind flip (the seven resources return to `ConfigMap`); external references and RBAC grants scoped by kind must tolerate whichever kind matches the revision now deployed.
@@ -450,7 +453,36 @@ cache (`cache.existing.ssl: true`). For the real per-store TLS settings
 (`db.existing.rootCerts` for MySQL/RDS/Azure Database, OpenSearch's own TLS trust
 options), read `references/tls-and-certs.md` §4.
 
-## 13. What this file does not cover
+## 13. Inference model downloads
+
+Chart 0.3.0 and later. Chart 0.2.9 and earlier behave differently (a presence-only `downloading` lock, exit 0 after a failed download): see `air-gapped.md` § 6.5 and `cluster-requirements.md` § 5.
+
+On chart 0.3.0 and later the layout, ranker and summary inference pods download their model the first time they start. One pod downloads while the others wait. If the downloading pod is killed, the next pod takes over. If the download fails, the pod shows `Init:Error` and retries, instead of starting with a partial model.
+
+**Before you upgrade or roll back** while a model is still downloading for the first time:
+
+1. Scale the inference deployments to 0.
+2. Wait until all their pods are gone. An old pod can keep downloading until its shutdown grace period ends.
+
+   ```bash
+   kubectl wait -n eyelevel --for=delete pod -l 'app in (layout-inference,ranker-inference,summary-inference)' --timeout=20m
+   ```
+
+3. Upgrade or roll back, then scale the deployments back up.
+
+Old and new pods use different locks (`downloading` on chart 0.2.9 and earlier, `download.lock` on chart 0.3.0 and later), so they must not download into the same volume at the same time. If every model has already downloaded, you can skip these steps.
+
+**If an inference pod cannot load its model after upgrading from chart 0.2.9 or earlier:** that chart could mark a failed download as complete. Scale that service to 0, wait until its pods are gone (`kubectl wait -n eyelevel --for=delete pod -l app=summary-inference --timeout=20m` for summary), delete the `complete.<model>` file from its model volume (the `complete.<version>` marker in this skill's other files), and scale it back up. The next pod downloads the model again. On an air-gapped cluster the pod cannot download: before scaling up, re-seed the volume from a short-lived pod that mounts it (extract the model archive parts into the root of the volume and create `complete.<model>` last, as `air-gapped.md` § 6.5 describes), then delete that pod.
+
+**Air-gapped clusters (chart 0.3.0 and later):** the pods cannot download the model, so seed the model volume yourself. Ranker and summary download archive parts in `download-model`; layout downloads four model files in its `init-layout` init container. Download the parts and the layout files on a machine with internet access, scale the service to 0 and wait until its pods are gone, then from a short-lived pod that mounts the inference Deployment's claim and uses its security settings and image pull credentials, extract each part in order into the root of the volume, delete the parts and create `complete.<model>` last (for layout, copy the four files into the volume root under the same names, with no marker), and scale back up (`air-gapped.md` § 6.5; the chart's `docs/upgrades.md` gives the same steps with example commands). When an upgrade changes a service's model and reuses its claim, seed the new weights before upgrading. For the Gemma 4 replacement claim, apply the upgrade with summary at zero replicas, seed the new claim, then restore the replica count through Helm (§ 6.5 of `air-gapped.md`).
+
+**Custom busybox image (`busybox.image`):** from chart 0.3.0 it must include `flock`. Without it, a pod that needs to download its model fails at once with a message naming `flock`. Check the image for `flock` before you set it, including a Chainguard variant.
+
+**Model volume without file locks:** a pod that needs to download its model exits 1 at once with `Cannot lock <path>/download.lock: flock: <error>`. No other pod holds the lock; use storage that supports file locks (`cluster-requirements.md` § 5).
+
+Source: groundx-on-prem `docs/upgrades.md` on `origin/0.3.0`.
+
+## 14. What this file does not cover
 
 - **The initial install flow** → `install-flow.md`.
 - **Air-gapped image staging** → `air-gapped.md` § 10.
