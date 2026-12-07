@@ -66,7 +66,7 @@ The training pipeline (`ml-models-training`) and the annotation pipeline (Label 
 | Distribution at runtime (hosted) | On every inference request, the pod re-checks local vs target; pulls if updated |
 | Distribution at runtime (on-prem chart) | No per-request re-check — the fetch is init-time only |
 | Concurrent-download handling (hosted) | Not explicitly hardened today — if multiple pods discover a new version simultaneously, all may attempt the download in parallel. **Potential performance enhancement.** |
-| Concurrent-download handling (on-prem chart) | Coordinated on the shared PVC: a `downloading` lock file, a wait loop for other replicas, and a `complete.<version>` completion marker |
+| Concurrent-download handling (on-prem chart) | Coordinated on the shared PVC. Chart 0.2.9 and earlier: a presence-only `downloading` lock file, a wait loop for other replicas, and a `complete.<version>` completion marker. Chart 0.3.0 and later: an `flock` on `download.lock` that the kernel releases when its holder dies, a 3600 s wait limit, and the same `complete.<version>` marker, written only after a successful download |
 | Container bundling | Supported but not the default; default containers expect the S3 + shared-disk pattern |
 
 ### 5.2 Annotation pipeline (continuous learning)
@@ -129,7 +129,7 @@ For the trust-boundary inventory and the no-3rd-party-LLM-on-search invariant se
 
 ## 7. Operations / SRE altitude
 
-The inference pods are responsible for their own model bootstrap. On the **hosted / managed platform** that means check-local-then-pull-from-S3 on miss or stale, and concurrent-download contention is not specifically hardened today; multiple pods discovering a new version simultaneously may all attempt the download. The self-hosted **`groundx-on-prem` chart** instead coordinates replicas on the shared model-cache PVC (`downloading` lock file, wait loop, `complete.<version>` marker) — note the operational caveat that a failed download still writes that marker, which poisons the cache for later replicas (`groundx-on-prem` → `references/air-gapped.md` § 6.5). For the broader observability framing see `observability.md`. For the metrics pod and per-inference-pod TPM signals see `overview.md` § 4.7.
+The inference pods are responsible for their own model bootstrap. On the **hosted / managed platform** that means check-local-then-pull-from-S3 on miss or stale, and concurrent-download contention is not specifically hardened today; multiple pods discovering a new version simultaneously may all attempt the download. The self-hosted **`groundx-on-prem` chart** instead coordinates replicas on the shared model-cache PVC (chart 0.2.9 and earlier: a presence-only `downloading` lock file; chart 0.3.0 and later: an `flock` on `download.lock`; both use a wait loop and the `complete.<version>` marker) — note the operational caveat that on chart 0.2.9 and earlier a failed download still writes that marker, which poisons the cache for later replicas, while from chart 0.3.0 a failed download leaves `Init:Error` and no marker (`groundx-on-prem` → `references/air-gapped.md` § 6.5). For the broader observability framing see `observability.md`. For the metrics pod and per-inference-pod TPM signals see `overview.md` § 4.7.
 
 ## 8. Data architecture altitude
 

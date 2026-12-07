@@ -34,7 +34,7 @@ cluster:
 serviceAccount:
   name: <eyelevel-wi-service-account>
 
-# Override busybox to a Chainguard variant.
+# Override busybox to a Chainguard variant. From chart 0.3.0 the image must include flock.
 busybox:
   image: cgr.dev/eyelevel.ai/busybox-fips:latest
 
