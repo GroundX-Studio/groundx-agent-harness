@@ -74,6 +74,8 @@ For protected source assets, QC links and raw capture, read `references/4_sdk_in
 5. Draft or revise `prompt.yaml` using `references/16_prompt_writing.md`,
    `references/prompt-quality.md`, `references/prompt-improvement-loop.md`,
    `references/2_schema_design.md`, and `references/3_prompt_pipeline.md`.
+   When only some pages need extraction, read section 6.5 and use
+   `examples/page-routing/prompt.yaml` to decide whether a classifier saves calls.
 6. If the domain needs custom extract/reconcile/QA prompt wrappers, read
    `references/prompt-manager.md` and use `templates/prompt_manager.py` as the
    minimal today-path manager.

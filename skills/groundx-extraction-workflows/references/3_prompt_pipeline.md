@@ -125,7 +125,7 @@ The wrapper templates are rendered server-side at create time. For a pilot that
 needs domain-specific wrapper wording, author molecule-specific custom step
 config in YAML or update the Cashbot compiler contract with tests.
 
-Compiled extraction workflows also set these built-in runtime steps to `null`:
+By default, compiled extraction workflows set these built-in runtime steps to `null`:
 `doc-summary`, `doc-keys`, `sect-summary`, `sect-instruct`, `chunk-summary`,
 and `chunk-instruct`. That prevents the runtime from applying stock extraction
 prompts before the custom steps run.
@@ -239,6 +239,23 @@ If a field is conceptually repeating but the runner produces one merged object
 instead of an array, the workflow group is wired to the wrong custom step kind.
 Move that workflow group to a repeating custom step or split it into a real
 group with the right step kind.
+
+### 6.5 Run extractors only on relevant pages
+
+Use a page classifier when several extractors run on every page but most pages need few or none. The classifier costs one extra model call per page. It saves calls only when it skips more extractor calls than it adds. If every page needs the same fields, run the extractor directly.
+
+Start from the [complete page-routing YAML](../examples/page-routing/prompt.yaml). It extracts a price from quotation pages and a phone number from contact pages. A page can contain both. A terms page can contain neither.
+
+1. Set `workflow.section_strategy: page` and put the classifier first in `workflow.custom_steps` with `level: section`. GroundX groups the page's chunks before calling it. If the workflow needs page summaries, keep `sect-summary` as a separate step.
+2. Give the classifier a prompt asking for one JSON boolean per decision. Use `includes: {pageImages: false}` when the decision can be made from the text. Include the page image when layout or marks matter. A classifier used only for routing needs no output field group.
+3. On each extractor, also set `level: section`. Add `when: {source: classify_page, field: pricing, equals: true}` to run it only on a pricing page. Keep its ordinary field group, `workflow_step`, output keys and save. Each extractor checks its own condition.
+4. Use `inputs: [{source: classify_page, field: pricing}]` only when the next prompt should also receive that value. `when` selects whether to call the model. `inputs` supplies data to a call. An omitted field reads the whole result.
+
+For example, `{"pricing": true, "contacts": false}` runs only the pricing extractor. Two false values skip both extractors. A missing field or a string such as `"true"` is a dependency error. A deliberately skipped source skips its dependents.
+
+**Scope.** A page step can read earlier results from that page or its document. A chunk step can also read its own earlier results. For a model task in `workflow.agent_chain`, put the rule on the task, for example `{task: qa_statement, inputs: [{source: reconcile_statement}]}` in the same branch. Worker tasks can use earlier document results or eligible task results in their branch. A page classification belongs on the page extractor. Save tasks stay unconditional.
+
+**Verify before enabling.** The deployment must support workflow result references. Submit the complete YAML to `workflows.validate`. Replay labeled pages that should match, skip, and resemble a match. Compare the classifier's answer with the page label, then compare the model calls with that answer. For a single-language example, expect one classifier call per page, zero calls to a skipped extractor, one call per matching extractor, and a completed final save. Include summaries and downstream tasks separately when comparing total calls.
 
 ## 7. Custom workflow routing contract
 
