@@ -1,0 +1,44 @@
+extraction_policy_version: v1
+workflow:
+  section_strategy: page
+  steps:
+    sect-summary:
+      all:
+        prompt: {request: Summarize this page.}
+  custom_steps:
+    - name: classify_page
+      level: section
+      kind: instruct
+      config:
+        all:
+          includes: {pageImages: false}
+          prompt:
+            request: Classify the page. Return a JSON object with boolean pricing and contacts fields.
+    - name: pricing_fields
+      level: section
+      kind: instruct
+      when: {source: classify_page, field: pricing, equals: true}
+    - name: contact_fields
+      level: section
+      kind: instruct
+      when: {source: classify_page, field: contacts, equals: true}
+  agent_chain:
+    - parallel:
+        - group: pricing
+          chain: [reconcile_statement, save_statement]
+        - group: contact
+          chain: [reconcile_statement, save_statement]
+pricing:
+  role: statement
+  workflow_step: pricing_fields
+  fields:
+    price:
+      workflow_output_key: price
+      prompt: {description: Quoted price, identifiers: [Price], instructions: Return the price., type: str}
+contact:
+  role: statement
+  workflow_step: contact_fields
+  fields:
+    phone:
+      workflow_output_key: phone
+      prompt: {description: Contact telephone number, identifiers: [Phone], instructions: Return the telephone number., type: str}
