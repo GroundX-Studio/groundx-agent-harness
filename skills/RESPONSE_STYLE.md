@@ -236,5 +236,8 @@ Before returning anything to a person, ask:
    links. Preserve material caveats when shortening the answer.
 10. If I have a real question or blocker, is it labelled at the end? If I have
     neither, did I resist inventing one?
-11. Did I complete the whole ask, or name what I left and why?
+11. For each requested outcome, did I provide the result or identify the
+    specific evidence or access limit? If available investigation can answer
+    an outstanding question, continue before returning. An intermediate
+    measurement does not satisfy a different requested outcome.
 12. Would this artifact make sense to someone who never saw the conversation?
