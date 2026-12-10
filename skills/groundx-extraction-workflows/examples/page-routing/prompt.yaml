@@ -13,7 +13,7 @@ workflow:
         all:
           includes: {pageImages: false}
           prompt:
-            request: Classify the page. Return a JSON object with boolean pricing and contacts fields.
+            request: Classify the page. Return a JSON object with boolean pricing, contacts, and company fields. Set company to true if pricing or contacts is true and false otherwise.
     - name: pricing_fields
       level: section
       kind: instruct
@@ -22,11 +22,17 @@ workflow:
       level: section
       kind: instruct
       when: {source: classify_page, field: contacts, equals: true}
+    - name: company_fields
+      level: section
+      kind: instruct
+      when: {source: classify_page, field: company, equals: true}
   agent_chain:
     - parallel:
         - group: pricing
           chain: [reconcile_statement, save_statement]
         - group: contact
+          chain: [reconcile_statement, save_statement]
+        - group: company
           chain: [reconcile_statement, save_statement]
 pricing:
   role: statement
@@ -42,3 +48,10 @@ contact:
     phone:
       workflow_output_key: phone
       prompt: {description: Contact telephone number, identifiers: [Phone], instructions: Return the telephone number., type: str}
+company:
+  role: statement
+  workflow_step: company_fields
+  fields:
+    company_name:
+      workflow_output_key: company_name
+      prompt: {description: Company name, identifiers: [Company], instructions: Return the company name., type: str}

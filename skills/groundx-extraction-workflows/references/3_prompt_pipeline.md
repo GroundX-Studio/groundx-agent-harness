@@ -247,15 +247,75 @@ Use a page classifier when several extractors run on every page but most pages n
 Start from the [complete page-routing YAML](../examples/page-routing/prompt.yaml). It extracts a price from quotation pages and a phone number from contact pages. A page can contain both. A terms page can contain neither.
 
 1. Set `workflow.section_strategy: page` and put the classifier first in `workflow.custom_steps` with `level: section`. GroundX groups the page's chunks before calling it. If the workflow needs page summaries, keep `sect-summary` as a separate step.
-2. Give the classifier a prompt asking for one JSON boolean per decision. Use `includes: {pageImages: false}` when the decision can be made from the text. Include the page image when layout or marks matter. A classifier used only for routing needs no output field group.
+2. For independent decisions, ask for one JSON boolean per decision. For mutually exclusive choices, return one string or number from a fixed set. Use `includes: {pageImages: false}` when the decision can be made from the text. Include the page image when layout or marks matter. A classifier used only for routing needs no output field group.
 3. On each extractor, also set `level: section`. Add `when: {source: classify_page, field: pricing, equals: true}` to run it only on a pricing page. Keep its ordinary field group, `workflow_step`, output keys and save. Each extractor checks its own condition.
 4. Use `inputs: [{source: classify_page, field: pricing}]` only when the next prompt should also receive that value. `when` selects whether to call the model. `inputs` supplies data to a call. An omitted field reads the whole result.
 
-For example, `{"pricing": true, "contacts": false}` runs only the pricing extractor. Two false values skip both extractors. A missing field or a string such as `"true"` is a dependency error. A deliberately skipped source skips its dependents.
+Each step accepts one `when`. Its field group selects that step with `workflow_step`.
+In the [page example](../examples/page-routing/prompt.yaml), `price` uses the
+`pricing` flag and `phone` uses `contacts`. The classifier also returns
+`company` as true whenever either flag is true. The `company_fields` step tests
+that single flag and extracts `company_name` once, even on a page with both.
+The classifier supplies that combined decision. Cashbot tests its returned value.
+
+| Page content | Fields requested |
+| --- | --- |
+| Pricing only | `price`, `company_name` |
+| Contacts only | `phone`, `company_name` |
+| Pricing and contacts | `price`, `phone`, `company_name` |
+| Neither | None |
+
+For a single choice, use one classifier field and one `equals` value on each extractor.
+
+| Classifier field | Allowed values | Fields requested |
+| --- | --- | --- |
+| [Document type (string)](../examples/document-routing/prompt.yaml) | `"invoice"`, `"purchase_order"`, `"other"` | `"invoice"` requests `invoice_number`. `"purchase_order"` requests `order_number`. `"other"` skips both. |
+| [Printed warehouse form code (number)](../examples/numeric-page-routing/prompt.yaml) | `10`, `20`, `0` | `10` requests `receipt_number`. `20` requests `dispatch_number`. `0` skips both. |
+
+GroundX stores the classifier's JSON result with its original types. Each dependent
+step reads the named field before it sends a model request. For example:
+
+| Classifier result | Condition | Dependent step |
+| --- | --- | --- |
+| `{"document_type":"invoice"}` | `equals: "invoice"` | Runs the invoice extractor. |
+| `{"pricing":false}` | `equals: true` | Skips the pricing extractor. A condition of `equals: false` would match. |
+| `{"form_code":10}` | `equals: 10` | Runs the receipt extractor. |
+| `{"form_code":0}` | `equals: 10` or `equals: 20` on separate steps | Skips both extractors normally. |
+| `{"form_code":null}` or `{"form_code":"10"}` | `equals: 10` | Fails the dependent step with a type error. |
+| `{}` | `field: form_code, equals: 10` | Fails the dependent step because the field is missing. |
+
+In the warehouse example, a null code fails both comparisons on that page. Cashbot records
+partial failures and sends neither extractor request. Other pages can still run.
+A later step that needs a failed result also fails. A deliberately skipped source skips
+its dependents. Use the example's `0` for an unknown code or `"other"` for an unknown
+document type. `equals: null` is invalid.
 
 **Scope.** A page step can read earlier results from that page or its document. A chunk step can also read its own earlier results. For a model task in `workflow.agent_chain`, put the rule on the task, for example `{task: qa_statement, inputs: [{source: reconcile_statement}]}` in the same branch. Worker tasks can use earlier document results or eligible task results in their branch. A page classification belongs on the page extractor. Save tasks stay unconditional.
 
-**Verify before enabling.** The deployment must support workflow result references. Submit the complete YAML to `workflows.validate`. Replay labeled pages that should match, skip, and resemble a match. Compare the classifier's answer with the page label, then compare the model calls with that answer. For a single-language example, expect one classifier call per page, zero calls to a skipped extractor, one call per matching extractor, and a completed final save. Include summaries and downstream tasks separately when comparing total calls.
+**Verify the workflow.** The deployment must support workflow result references. Submit the complete YAML to `workflows.validate`. Replay labeled pages that should match, skip, and resemble a match. Compare the classifier's answer with the page label, then compare the model calls with that answer. For a single-language example, expect one classifier call per page, zero calls to a skipped extractor, one call per matching extractor, and a completed final save. Include summaries and downstream tasks separately when comparing total calls.
+
+### 6.6 Use a document result on later pages
+
+Use a document step when one decision or value applies to the entire file. Set
+`level: document` and `kind: summary`. The prompt can ask for JSON. Use the
+[page classifier](../examples/page-routing/prompt.yaml) instead when different
+pages in a packet can require different extractors.
+
+| Goal and complete YAML | Sample input | Expected calls and saved fields |
+| --- | --- | --- |
+| [Choose the extractor once per document](../examples/document-routing/prompt.yaml) | Page 1 says “Invoice” and cites purchase order PO-19. Page 2 gives invoice number INV-42. | One document classification returns `{"document_type":"invoice"}`. Both pages run `invoice_fields`. Neither runs `purchase_order_fields`. The saved invoice number is `INV-42`. For a purchase order the choices reverse. `other` skips both extractors. |
+| [Pass currency and scale to every page](../examples/document-context/prompt.yaml) | Page 1 says “Amounts in CAD thousands.” Page 2 contains “Revenue 125” without a unit. | One document step returns `{"currency":"CAD","scale":"thousands"}`. Both page requests receive it through `inputs` and run unconditionally. The saved `reported_revenue` is `125 CAD thousands`. |
+
+These counts cover the named document and page steps for one language before retries.
+The workflows keep their normal reconciliation and save steps. To use the same
+decision for both purposes, put `when` and `inputs` on the same consumer:
+`when` selects the call. `inputs` supplies the earlier value to its prompt.
+
+**YAML version.** These examples use `extraction_policy_version: v1`.
+Submit the YAML to `workflows.validate`. The compiler assigns
+`metadata_version: 2` for earlier-result dependencies. Only callers submitting
+a structured process directly must supply `metadataVersion: 2`. For embedded
+custom workflow metadata, `extract.workflow.metadata_version` must match.
 
 ## 7. Custom workflow routing contract
 

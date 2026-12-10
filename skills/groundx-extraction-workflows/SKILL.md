@@ -4,13 +4,27 @@ version: 0.2.0
 description: >
   Use this skill when an agent needs to extract structured data from a PDF
   or other document using GroundX. Triggers include drafting or iterating an
-  extraction YAML schema, compiling workflow JSON, running an extraction,
-  comparing output to reviewer-provided expected answers, debugging missing or wrong fields, and
+  extraction YAML schema, compiling workflow JSON, running an extraction, comparing output
+  to reviewer-provided expected answers, debugging missing or wrong fields, classifying
+  pages or documents to select extractors, carrying document-wide context into page prompts, and
   planning a serious extraction pilot. Platform API operations delegate to
   `groundx-api`.
 ---
 
 # GroundX Extraction Workflows
+
+Start with the fields you want to extract. The [utility invoice](examples/utility-invoice/prompt.yaml)
+and [insurance claim](examples/insurance-claim/prompt.yaml) examples show how to define those fields in YAML.
+
+For page classification, use [boolean flags](examples/page-routing/prompt.yaml) when several extractors can apply,
+or [a numeric form code](examples/numeric-page-routing/prompt.yaml) when just one applies.
+For document classification, [choose by document type](examples/document-routing/prompt.yaml) using a string such as `"invoice"` or `"purchase_order"`.
+
+To pass a value to later steps, see [how to reuse statement units on every page](examples/document-context/prompt.yaml).
+
+Keep `extraction_policy_version: v1` in authored YAML. GroundX writes metadata
+version 2 automatically when a step uses `when` or `inputs`.
+[Examples and expected results](references/3_prompt_pipeline.md#66-use-a-document-result-on-later-pages).
 
 Before returning prose to a human, read `../RESPONSE_STYLE.md`. Its base rules apply to
 everything you write. Add its external-writing section on top for Valantor or GroundX
