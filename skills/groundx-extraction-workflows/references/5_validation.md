@@ -219,6 +219,12 @@ points at missed rows or a too-narrow prompt. `extra` records point at
 over-extraction (subtotals, recap boxes, cross-chunk duplicates). See
 `15_repeating_groups.md` for the prompt patterns that fix each.
 
+A comparison policy can declare `record_keys` for a group of records with textual identifiers.
+Set it to a map from the group name to its identifying field names. The scorer compares
+the full tuple after text normalization. At least one component must be populated.
+Within an identity, the usual field-overlap rule pairs individual occurrences.
+Missing identities and surplus occurrences remain visible in the report.
+
 ### 3.2 The `extra` verdict
 
 The `extra` verdict typically catches one of two patterns:

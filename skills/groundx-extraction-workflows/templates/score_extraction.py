@@ -269,11 +269,22 @@ def _expected_paths(expected: dict) -> set[str]:
 def validate_comparison_policy(policy: typing.Any, expected: dict | None = None) -> dict | None:
     if policy is None:
         return None
-    if not isinstance(policy, dict) or set(policy) != {"version", "profiles", "fields"} or type(policy["version"]) is not int or policy["version"] != 1:
+    if not isinstance(policy, dict) or set(policy) - {"record_keys"} != {"version", "profiles", "fields"} or type(policy["version"]) is not int or policy["version"] != 1:
         raise ValueError("comparison policy requires version 1, profiles and fields")
     profiles, fields = policy["profiles"], policy["fields"]
-    if not isinstance(profiles, dict) or not profiles or not isinstance(fields, dict) or not fields:
-        raise ValueError("comparison profiles and fields must be nonempty objects")
+    record_keys = policy.get("record_keys", {})
+    if not isinstance(record_keys, dict):
+        raise ValueError("record_keys must map group names to their identity fields")
+    if not isinstance(profiles, dict) or not isinstance(fields, dict) or bool(profiles) != bool(fields) or not (fields or record_keys):
+        raise ValueError("comparison policy requires field profiles or record keys")
+    for group, keys in record_keys.items():
+        if (not isinstance(group, str) or not group or not isinstance(keys, list) or not keys
+                or not all(isinstance(key, str) and key for key in keys) or len(set(keys)) != len(keys)):
+            raise ValueError("record keys require a group and distinct field names")
+        if expected is not None:
+            rows = expected["groups"].get(group)
+            if rows is None or (rows and any(not any(key in row for row in rows) for key in keys)):
+                raise ValueError(f"unknown group or record key for {group!r}")
     for name, profile in profiles.items():
         if not isinstance(name, str) or not name or not isinstance(profile, dict):
             raise ValueError("invalid comparison profile")
@@ -396,6 +407,15 @@ class _ComparisonPolicy:
                 if any(token == _normalize_text(alias).casefold() for alias in [canonical, *aliases]):
                     return canonical
         return value
+
+    def record_key(self, record, group, fields):
+        parts = []
+        for field in fields:
+            value = self.transform(_get_aliased(record, field), f"{group}[].{field}")
+            if value is not None and not isinstance(value, str):
+                return None
+            parts.append(_normalize_text(value or "").casefold())
+        return tuple(parts) if any(parts) else None
 
     def affects(self, path):
         return any(p == path or p.startswith(path + ".") or p.startswith(path + "[]") for p in self.policy["fields"])
@@ -682,15 +702,27 @@ def compare_records(
     def bump(field: str, key: str) -> None:
         field_breakdown.setdefault(field, _empty_field_counts())[key] += 1
 
+    key_fields = comparison.policy.get("record_keys", {}).get(group_name) if comparison else None
+    candidates_by_key = {}
+    if key_fields:
+        for idx, record in enumerate(extracted_records):
+            key = comparison.record_key(record, group_name, key_fields)
+            if key is not None:
+                candidates_by_key.setdefault(key, []).append(idx)
+
     for expected_index, exp_record in enumerate(expected_records):
         best_idx = -1
         best_score = 0
-        for idx, ext_record in enumerate(extracted_records):
+        candidates = range(len(extracted_records))
+        if key_fields:
+            key = comparison.record_key(exp_record, group_name, key_fields)
+            candidates = candidates_by_key.get(key, ())
+        for idx in candidates:
             if idx in used:
                 continue
             score = _record_overlap(
                 exp_record,
-                ext_record,
+                extracted_records[idx],
                 group_name=group_name,
                 accepted_values=accepted_values,
                 unordered_array_fields=unordered_array_fields,

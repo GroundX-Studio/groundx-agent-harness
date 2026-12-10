@@ -65,11 +65,14 @@ backend independently; Azure/GKE deployment does not add Blob/GCS storage suppor
 
 ## Storage delivery aliases
 
-Use the single operator setting `fileAccess.trustedOrigins` for historical HTTPS
+Use `fileAccess.trustedOrigins` for historical HTTPS
 delivery origins of the primary file bucket. It also applies when
 `fileAccess.enabled: false`; configuring aliases does not create a gateway or enable
 protection. An alias must identify the same bucket and storage namespace as the
-current delivery root. A separate extraction store keeps its own roots.
+current delivery root. For a separate extraction store, use `extract.file.trustedOrigins` on charts
+that expose that field in `values.schema.json`. It uses the same HTTPS origin
+rules and feeds only the extraction SDK. Primary origins are inherited only
+when both stores match.
 
 The chart derives complete alternate roots from these origins and the native
 bucket root. S3 keeps the configured root; MinIO/S4 adds the bucket only when absent

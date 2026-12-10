@@ -190,7 +190,7 @@ The chart's app pods (`api.yaml`, `golang.yaml`, `celery.yaml`, etc.) ship init 
 
 **Cause.** Most common: external LLM endpoint slow or rate-limited; or self-hosted `summary-inference` pod underprovisioned / not GPU-scheduled.
 
-**Fix.** For external LLM, check `summary.existing.url` reachable from cluster; verify `summary.existing.apiKey` is correct; check the LLM provider's rate-limit / quota status. For self-hosted, check `summary-inference` pod CUDA status (see § 2.2).
+**Fix.** For external LLM, check `summary.existing.url` reachable from cluster; verify `summary.existing.apiKey` is correct; check the LLM provider's rate-limit / quota status. For self-hosted, check `summary-inference` pod CUDA status (see § 2.2). If the summary worker logs `model load failed; exiting worker` together with a traceback from `fcntl.flock` on `initializing.flock`, the model volume rejects file locks; the log line alone is not enough, because it is logged for every model-load failure (including the GPU-memory stall). On a fresh install the first symptom is the `download-model` init container's file-lock error. See `cluster-requirements.md` § 5.
 
 ### 4.4 A document keeps OOM-killing `layout-process`
 
