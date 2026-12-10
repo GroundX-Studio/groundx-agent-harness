@@ -1,0 +1,53 @@
+extraction_policy_version: v1
+workflow:
+  section_strategy: page
+  custom_steps:
+    - name: read_form_code
+      level: section
+      kind: instruct
+      config:
+        all:
+          includes: {pageImages: false}
+          prompt:
+            request: >-
+              Read the Form code in this warehouse page's header. Return one JSON
+              object with form_code set to the number 10 (receipt) or 20 (dispatch).
+              Return 0 if the code is missing, ambiguous, or unrecognized.
+              Use a JSON number. Ignore codes quoted in the body.
+    # A form_code of 0 skips both extractors. JSON null or "10" fails both numeric comparisons.
+    - name: receipt_fields
+      level: section
+      kind: instruct
+      when: {source: read_form_code, field: form_code, equals: 10}
+    - name: dispatch_fields
+      level: section
+      kind: instruct
+      when: {source: read_form_code, field: form_code, equals: 20}
+  agent_chain:
+    - parallel:
+        - group: receipt
+          chain: [reconcile_statement, save_statement]
+        - group: dispatch
+          chain: [reconcile_statement, save_statement]
+receipt:
+  role: statement
+  workflow_step: receipt_fields
+  fields:
+    receipt_number:
+      workflow_output_key: receipt_number
+      prompt:
+        description: Warehouse receipt number.
+        identifiers: [Receipt number]
+        instructions: Copy the receipt number exactly as printed.
+        type: str
+dispatch:
+  role: statement
+  workflow_step: dispatch_fields
+  fields:
+    dispatch_number:
+      workflow_output_key: dispatch_number
+      prompt:
+        description: Warehouse dispatch number.
+        identifiers: [Dispatch number]
+        instructions: Copy the dispatch number exactly as printed.
+        type: str

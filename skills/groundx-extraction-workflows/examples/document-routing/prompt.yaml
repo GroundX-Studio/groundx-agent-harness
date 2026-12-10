@@ -1,0 +1,50 @@
+extraction_policy_version: v1
+workflow:
+  section_strategy: page
+  custom_steps:
+    - name: classify_document
+      level: document
+      kind: summary
+      config:
+        all:
+          prompt:
+            request: >-
+              Identify the document from its own title and purpose. An invoice can
+              reference a purchase order. Return a JSON object with document_type
+              set to one JSON string: "invoice", "purchase_order", or "other".
+    - name: invoice_fields
+      level: section
+      kind: instruct
+      when: {source: classify_document, field: document_type, equals: "invoice"}
+    - name: purchase_order_fields
+      level: section
+      kind: instruct
+      when: {source: classify_document, field: document_type, equals: "purchase_order"}
+  agent_chain:
+    - parallel:
+        - group: invoice
+          chain: [reconcile_statement, save_statement]
+        - group: purchase_order
+          chain: [reconcile_statement, save_statement]
+invoice:
+  role: statement
+  workflow_step: invoice_fields
+  fields:
+    invoice_number:
+      workflow_output_key: invoice_number
+      prompt:
+        description: The invoice's own identifier.
+        identifiers: [Invoice number, Invoice no.]
+        instructions: Copy the invoice number exactly where it appears.
+        type: str
+purchase_order:
+  role: statement
+  workflow_step: purchase_order_fields
+  fields:
+    order_number:
+      workflow_output_key: order_number
+      prompt:
+        description: The purchase order's own identifier.
+        identifiers: [Purchase order number, PO no.]
+        instructions: Copy the order number exactly where it appears.
+        type: str

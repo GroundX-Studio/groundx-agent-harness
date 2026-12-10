@@ -64,7 +64,8 @@ and the MCP tool reference, see `groundx-mcp`.
 
 Start with `groundx-extraction-workflows` for schema-first extraction: drafting or
 iterating extraction YAML, compiling workflow JSON, comparing output to ground truth,
-debugging fields, or planning a serious extraction pilot. It delegates platform API
+debugging fields, selecting extractors by page or document type, carrying statement units
+into later tables, or planning a serious extraction pilot. It delegates platform API
 execution back to `groundx-api`.
 
 ## GroundX Deployment

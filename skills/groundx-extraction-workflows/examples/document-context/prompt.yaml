@@ -1,0 +1,38 @@
+extraction_policy_version: v1
+workflow:
+  section_strategy: page
+  custom_steps:
+    - name: statement_units
+      level: document
+      kind: summary
+      config:
+        all:
+          prompt:
+            request: >-
+              Read the statement-wide reporting units. Return a JSON object with
+              currency (its printed currency code) and scale (units, thousands,
+              or millions). Return null for a value the statement does not specify.
+    - name: revenue_fields
+      level: section
+      kind: instruct
+      inputs: [{source: statement_units}]
+  agent_chain:
+    - parallel:
+        - group: revenue
+          chain: [reconcile_statement, save_statement]
+revenue:
+  role: statement
+  workflow_step: revenue_fields
+  fields:
+    reported_revenue:
+      workflow_output_key: reported_revenue
+      prompt:
+        description: Reported revenue for the current period, with its reporting units.
+        identifiers: [Revenue, Total revenue]
+        instructions: >-
+          For a current-period revenue row, return the figure as printed followed
+          by its currency and scale. Keep the printed magnitude. Use the
+          statement_units input where the table omits units. A table's own units
+          take precedence. Omit unknown units and leave the field empty on pages
+          without a revenue row.
+        type: str
