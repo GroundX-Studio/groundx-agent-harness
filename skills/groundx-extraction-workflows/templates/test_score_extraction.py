@@ -460,3 +460,18 @@ def test_find_answer_key_variants(tmp_path):
     (tmp_path / "bill_01.json").write_text("{}")
     assert compare.find_answer_key(str(tmp_path), "bill_01") == str(tmp_path / "bill_01.json")
     assert compare.find_answer_key(str(tmp_path), "missing") is None
+
+def test_keyed_group_preserves_missing_records_and_distinct_endpoints():
+    def row(start, end):
+        return {"start": start, "end": end, "state": "PA", "items": []}
+
+    expected_rows = [row("missing", None), row("001", None), row("001", "Z"), row(None, None)]
+    extracted_rows = [row("001", "Z"), row("001", None), row("1", None), row(None, None), row("001", "Z")]
+    policy = {"version": 1, "profiles": {}, "fields": {}, "record_keys": {"sites": ["start", "end"]}}
+    for rows in (extracted_rows, extracted_rows[::-1]):
+        result = compare.compare_extraction(
+            {"sites": rows}, {"singleton": {}, "groups": {"sites": expected_rows}},
+            comparison_policy=policy,
+        )["groups"]["sites"]
+        assert [r["match"] for r in result["records"][:4]] == ["not_found", "matched", "matched", "not_found"]
+        assert result["record_summary"] == {"expected": 4, "matched": 2, "not_found": 2, "extra": 3}
