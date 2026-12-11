@@ -25,7 +25,7 @@ Before any helm command runs, the following must already be in place. The chart 
 
 | Prereq | What | When required |
 | --- | --- | --- |
-| **Kubernetes cluster** | Reachable cluster, `kubectl` configured. | Always. |
+| **Kubernetes cluster** | Reachable cluster, `kubectl` configured. For an EKS cluster whose API endpoint is private only, see § 2.1. | Always. |
 | **Helm v3.8+** | `helm` binary on the operator's machine. | Always. |
 | **Default StorageClass** | A `StorageClass` that dynamic-provisions `ReadWriteOnce` (or `ReadWriteMany` for EFS-style shared) PVs. | When the chart deploys any backing service or workspace PVC. |
 | **NVIDIA GPU Operator** | Cluster-level operator for GPU scheduling. | When GPU microservices are deployed (`layout-inference`, `ranker-inference`, `summary-inference` with `summary.api.enabled: true` + `summary.inference.enabled: true`). |
@@ -35,6 +35,97 @@ Before any helm command runs, the following must already be in place. The chart 
 | **License key + admin credentials** | From EyeLevel / GroundX. | Required when the deployment is licensed. Set via `licenseKey` + `admin.*` in the secret companion file. |
 
 For TLS / DNS / ingress wiring details (cert-manager, ingress controller selection, OpenShift Route quirks), route to `references/tls-and-certs.md`. For automated Route53 DNS via external-dns (instead of creating records by hand), see `references/terraform-aws.md` § 6.1.
+
+## 2.1 Reach a private-only EKS API endpoint
+
+Skip this section if your machine already reaches the cluster's VPC, for example through a VPN, AWS Direct Connect, or a runner inside the VPC, and configure `kubectl` as usual. Use it when the cluster runs on Amazon EKS and its API endpoint accepts traffic only from inside the VPC: the public endpoint is off, or its address allow-list excludes you while the private endpoint is on. These steps are for EKS only. Adding your address to the allow-list, or turning the public endpoint back on, is a decision for the cluster's security owner, not a step in this procedure.
+
+**Other ways to reach the API.**
+
+- **A connected network.** A VPN or an AWS Direct Connect connection from your network into the cluster's VPC. Setting one up is a task for your network team and is not covered here.
+- **A machine inside the VPC.** An EC2 instance in the cluster's VPC that you run `kubectl` and `helm` on, reached with SSH or with a Session Manager shell (Session Manager is the AWS service that opens a shell or a tunnel to an instance through the AWS API). AWS calls this a bastion host. Your values files, secret files and the AWS credentials mapped to the cluster then sit on that instance, which is why the path below keeps them on your machine.
+- **AWS CloudShell.** AWS documents that, for a private cluster, CloudShell launches a VPC environment that can reach the cluster's API. Its limits, such as how long a session lasts and how files are uploaded, were not checked for this guide.
+- **The native Session Manager port forward** (`AWS-StartPortForwardingSessionToRemoteHost`), which forwards a port on your machine to the cluster's API through Session Manager. It is simpler and needs no SSH key, but in one recorded install it timed out under sustained use; see `troubleshooting.md` § 1.7.
+- **A public endpoint with an address allow-list.** As the paragraph above says, that is the cluster security owner's decision.
+
+Only the jump host path below, which relays your traffic through a small instance inside the VPC, has steps in this guide, and it is the only one whose commands were checked with local tests.
+
+A jump host is a small EC2 instance inside the cluster's VPC that only relays traffic to the cluster's API. AWS Systems Manager Session Manager opens connections to it through the AWS API, so the jump host needs no public address and no open inbound port. You carry SSH over that connection and add an SSH local port forward: a port on your own machine, `127.0.0.1:<port>`, whose traffic SSH carries to the cluster's API on port 443. `kubectl`, `helm`, your credentials and your values files stay on your machine.
+
+Placeholders in this section:
+
+- `<instance-id>`: the jump host's EC2 instance ID, which starts with `i-`.
+- `<region>`: the cluster's AWS Region code.
+- `<login-user>`: the jump host's login account, such as `ec2-user` on Amazon Linux 2023.
+- `<api-hostname>`: the host name of the cluster's API endpoint, with no `https://` and no port. It is the output of `aws eks describe-cluster --name <cluster> --region <region> --query cluster.endpoint --output text` without its `https://`.
+- `<port>`: a free port number on your machine, 1024 or higher, such as `8443`.
+
+**Requirements.** This guide does not cover creating or removing a jump host, so use one that already meets these requirements. The jump host:
+
+- is a Linux instance in the cluster's VPC, such as Amazon Linux 2023, with no public IPv4 address and no inbound rules in its security group;
+- is managed by Session Manager: SSM Agent 3.0.222.0 or later is running, and its instance profile includes the AWS managed policy `AmazonSSMManagedInstanceCore`;
+- reaches `ssm.<region>.amazonaws.com` and `ssmmessages.<region>.amazonaws.com` over outbound HTTPS (port 443), either through a NAT device or through VPC interface endpoints whose security group accepts port 443 from the jump host's subnet. An SSM Agent older than 3.3.40.0 in a Region launched before 2024 also needs `ec2messages.<region>.amazonaws.com`; AWS supports that endpoint only in those Regions;
+- runs an SSH server and has the login account `<login-user>`, with its home directory at `/home/<login-user>`;
+- is allowed in by the cluster security group, which controls the private endpoint: it needs an inbound rule for TCP port 443 whose source is the jump host's security group.
+
+Your machine and AWS identity:
+
+- the AWS CLI, the Session Manager plugin 1.2.764.0 or later, and an OpenSSH client;
+- permission to start Session Manager sessions on the jump host with the `AWS-StartSSHSession` document, and to run `ssm:SendCommand` on it with the `AWS-RunShellScript` document. AWS treats permission to run its `AWS-` documents as administrator access to the instance, so grant it only to the people who run this install;
+- an IAM identity that the cluster already grants Kubernetes access, with `eks:DescribeCluster` on the cluster.
+
+**Temporary SSH key.** SSH over Session Manager logs in as `<login-user>` with a key the jump host already accepts. Create a key for this install only, on your machine and outside any git repository. `ssh-keygen` writes the private key so that only you can read it. The comment `groundx-install-temp` marks the key so it can be removed later.
+
+```bash
+ssh-keygen -t ed25519 -N '' -C groundx-install-temp -f ~/.ssh/groundx-install-key
+```
+
+Add the public key to `<login-user>`'s `authorized_keys` on the jump host with Run Command, which runs the script on the instance through SSM Agent. This command and the key-removal command in the last step of this section run as root on the jump host, so run them only after the operator approves them:
+
+```bash
+aws ssm send-command --region <region> --instance-ids <instance-id> --document-name AWS-RunShellScript --parameters "commands=[\"install -d -m 700 -o <login-user> /home/<login-user>/.ssh && cd /home/<login-user>/.ssh && echo '$(cat ~/.ssh/groundx-install-key.pub)' >> authorized_keys && chown <login-user> authorized_keys && chmod 600 authorized_keys\"]"
+```
+
+The command returns as soon as AWS accepts it, before the script has run. If the SSH step below fails with `Permission denied (publickey)`, check in Run Command that this command succeeded.
+
+**Tunnel.** In a separate terminal, run this command and leave it running for the whole install. It prints nothing while the tunnel is up.
+
+```bash
+ssh -i ~/.ssh/groundx-install-key -o ProxyCommand="aws ssm start-session --target %h --document-name AWS-StartSSHSession --parameters 'portNumber=%p' --region <region>" -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -N -L 127.0.0.1:<port>:<api-hostname>:443 <login-user>@<instance-id>
+```
+
+- `-L 127.0.0.1:<port>:<api-hostname>:443` is the local port forward. It listens on the loopback address `127.0.0.1` only, so other machines cannot use it. The jump host makes the connection to the API, which is why the cluster security group rule names the jump host.
+- `ExitOnForwardFailure=yes` makes `ssh` exit instead of running without the forward, for example when `<port>` is already in use.
+- `ServerAliveInterval=30` makes `ssh` check the connection after 30 seconds without traffic and exit when the jump host stops answering, so a dead tunnel does not hang silently.
+- `-N` opens no remote shell; the command only forwards the port.
+
+When the install is done, stop the tunnel with Ctrl-C and clean up as in the last step of this section.
+
+**Dedicated kubeconfig.**
+
+1. Generate the dedicated file first, separate from your default kubeconfig: `aws eks update-kubeconfig --name <cluster> --region <region> --kubeconfig <kubeconfig-file>`. It writes a cluster entry, named by the cluster's ARN, that holds the real API address and its certificate authority.
+2. Point that entry at the tunnel, giving the server and the server name in the same command: `kubectl config set-cluster <cluster-arn> --kubeconfig <kubeconfig-file> --server=https://127.0.0.1:<port> --tls-server-name=<api-hostname>`. `<cluster-arn>` is the entry name from step 1 (`kubectl config get-clusters --kubeconfig <kubeconfig-file>` lists it). `<port>` and `<api-hostname>` are the values the tunnel uses. With kubectl v1.36.2, a `set-cluster` given only `--server` removed an existing `tls-server-name` without a warning.
+3. Run `export KUBECONFIG=<kubeconfig-file>` in the shell you install from, and keep it set for the rest of the install, so every `kubectl` and `helm` command uses the tunnel and the § 3.5 context check shows this cluster.
+
+Do not run `aws eks update-kubeconfig` again while `KUBECONFIG` names this file, or with `--kubeconfig <kubeconfig-file>`, unless you repeat step 2 afterwards: it replaces the cluster entry, so the server goes back to the private endpoint and `tls-server-name` is lost.
+
+`tls-server-name` sets the name that `kubectl` and `helm` check the API server's certificate against. Without it they check against `127.0.0.1`, the address they connect to. Certificate verification stays on; never set `insecure-skip-tls-verify`. Helm 3.19.0 and 4.2.2 read this field from the kubeconfig with no extra flag; that was tested against a local cluster.
+
+**Check the connection.** With the tunnel running and `KUBECONFIG` exported, run:
+
+```bash
+kubectl get nodes
+```
+
+It lists the cluster's nodes. `helm` reads the same kubeconfig through `KUBECONFIG`, so it reaches the cluster through the same tunnel. If the command fails with an `x509` certificate error, check `tls-server-name` in step 2; never turn certificate verification off. If it times out while the tunnel is running, check the cluster security group rule in the requirements: it must allow TCP port 443 from the jump host's security group.
+
+**When the install is done.** Stop the tunnel with Ctrl-C, then remove the temporary key from the jump host, after the operator approves the command. It deletes only the lines that end with the key's comment, `groundx-install-temp`:
+
+```bash
+aws ssm send-command --region <region> --instance-ids <instance-id> --document-name AWS-RunShellScript --parameters 'commands=["sed -i \"/ groundx-install-temp$/d\" /home/<login-user>/.ssh/authorized_keys"]'
+```
+
+Then delete `~/.ssh/groundx-install-key` and `~/.ssh/groundx-install-key.pub` from your machine.
 
 ## 2.5 Cloud-authority gate — before any provisioning
 
@@ -174,7 +265,7 @@ Hand the discovered release, namespace and chart version to `references/upgrades
 
 § 3.5.1 answers "is GroundX installed here?". This section answers "what is actually running, and what is it using?" — the read-only inventory to run before planning an upgrade or a migration onto the chart (§ 6 of `deployment-options.md`). It needs read-only access only; it mutates nothing.
 
-**Step 0 — locate the cluster from AWS (when you don't already have kube access).** The rest of this skill assumes a working `kubectl` context; getting there from an AWS account is otherwise not covered:
+**Step 0 — locate the cluster from AWS (when you don't already have kube access).** The rest of this skill assumes a working `kubectl` context. If the cluster's API endpoint is private only and your machine has no network path to it, build the kubeconfig with § 2.1 instead of the `aws eks update-kubeconfig` line below.
 
 ```bash
 aws sts get-caller-identity                                     # confirm account + identity

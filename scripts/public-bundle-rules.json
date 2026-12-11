@@ -295,7 +295,9 @@
         "cloud-cli-when-documented"
       ],
       "commandPrefixes": [
-        "bin/environment"
+        "bin/environment",
+        "ssh",
+        "ssh-keygen"
       ],
       "requiredGates": [
         "node scripts/validate.mjs",

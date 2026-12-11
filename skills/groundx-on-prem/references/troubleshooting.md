@@ -10,6 +10,7 @@ Before running Kubernetes or Helm commands:
 
 - Ask for access by capability, not secret values: Kubernetes read access to the target cluster/namespace and Helm release visibility.
 - Prefer existing local auth: current kube context, cloud CLI/SSO/VPN, or a mounted/read-only kubeconfig. Do not ask the user to paste raw kubeconfig, tokens, certs, passwords, or Secret values into chat.
+- If the cluster's EKS API endpoint is private only and your machine has no network path to it, that is a reachability problem, not missing credentials: set up access with `install-flow.md` § 2.1 first.
 - Verify the current kube context and namespace before reading cluster state: `kubectl config current-context` and either an explicit `-n <namespace>` on each command or `kubectl config view --minify --output 'jsonpath={..namespace}'`.
 - Start read-only: `kubectl get`, `kubectl describe`, `kubectl logs`, `helm status`, and `helm get values`.
 - Require explicit approval before mutation: rollout restart, pod delete, `helm upgrade`, `helm uninstall`, values changes, secret rotation, or repair jobs.
@@ -104,6 +105,12 @@ See `image-variants.md` § 6.
 **Fix.** Use a chart version that includes the Google-OCR render fix. The bug was observed on chart `0.2.6`; the fix shipped on the `0.2.7` line of the upstream `groundx-on-prem` chart. Pin the fixed version explicitly (`helm search repo groundx --versions`, then `--version`; see `install-flow.md` § 4.2). If you must stay on an affected chart, the only stopgaps are to switch to Tesseract (`layout.ocr.type: tesseract`) or patch the template locally, neither recommended for production.
 
 **Related.** For the `{layout.serviceName}-ocr-credentials-map` resource and its resolution when extract/workspace celery services are also enabled, see `ocr-mode.md` § 5. On the `0.2.6` chart this section applies to, that resource renders as a **ConfigMap** (`kubectl get configmap …`); it becomes a **Secret** only on the `0.2.7` line (GX-17).
+
+### 1.7 `kubectl` and `helm` time out through the native Session Manager port forward
+
+**Observation.** In one install in October 2026, through the native Session Manager port forward (`AWS-StartPortForwardingSessionToRemoteHost`), the first connection worked and later `kubectl` and `helm` calls timed out under sustained use. SSH carried over Session Manager, set up as in `install-flow.md` § 2.1, held for the rest of that install. No AWS documentation found describes this behavior, so no cause is given here, and none should be offered to the operator.
+
+**Fix.** Before any retry, run `helm status <release> -n <namespace>` to see what state the interrupted command left the release in. Then retry through the SSH route in `install-flow.md` § 2.1, which held in that install, or through your existing port forward. Keep certificate verification on either way.
 
 ## 2. Pod scheduling failures
 
