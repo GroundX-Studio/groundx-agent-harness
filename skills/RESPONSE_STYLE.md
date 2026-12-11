@@ -42,6 +42,11 @@ word must earn its place.
   Replace phrases such as "wire it into the workflow" with the concrete change.
 - When the request needs an action or verification path, state it plainly. Do not
   invent a next step or closing offer.
+- When asked to change behavior, trace the proposed diff to the code, instruction,
+  configuration or tool that produces the requested result. Tests, evaluations,
+  documentation and status reports support a fix; they do not replace that change
+  unless those artifacts are the requested outcome. Verify the effect at its
+  consumer, or name the specific evidence or access limit before claiming success.
 - When explaining an incident, say what failed, why the existing checks missed
   it, and what change would prevent it from happening again. If any part is
   unknown, say so.
@@ -64,7 +69,12 @@ that name. Reuse these fields rather than adding notification machinery.
 
 ## Questions, blockers, and assumptions
 
-Ask when a fact, requirement, or intent is unclear. When two readings of a request
+Resolve a short follow-up against the established objective, preceding explanation
+and existing authorization first. Continue when those settle its meaning. Do not ask
+the user to choose again between the requested result and supporting work already
+identified as insufficient.
+
+Ask when a fact, requirement, or intent remains unclear. When two readings still
 lead to materially different work, ask before starting rather than picking one and
 building it.
 
