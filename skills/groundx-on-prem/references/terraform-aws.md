@@ -112,6 +112,16 @@ From `terraform/aws/eks/`:
 
 The node-group labeling pattern is the load-bearing piece: it produces nodes with the labels the chart's `nodeAffinity` matches. Without these labels (or without the chart's `cluster.nodeLabels` overrides), pods fail to schedule. See `node-groups.md` § 1.
 
+### 4.1 API endpoint access
+
+An EKS cluster's Kubernetes API has a public endpoint and a private endpoint. AWS defines three modes:
+
+- **Public only.** The API is reachable from the internet, optionally limited by an address allow-list.
+- **Public and private.** Requests from inside the VPC use the private endpoint. The public endpoint stays reachable from the internet, optionally limited by an address allow-list.
+- **Private only.** All traffic to the API must come from inside the cluster's VPC or a connected network.
+
+The bundled Terraform turns both API endpoints on. `terraform/aws/eks/eks.tf` sets `cluster_endpoint_private_access` and `cluster_endpoint_public_access` to `true`, and `env.tfvars` cannot turn either off. Which addresses the public endpoint accepts depends on the groundx-on-prem release. A release that declares `cluster_endpoint_public_access_cidrs` in `terraform/aws/variables.tf` lets `env.tfvars` list the address ranges allowed to reach the public endpoint, and leaves it open to every address (`0.0.0.0/0`) when the setting is not set. A release without it, such as chart 0.2.9, always leaves the public endpoint open to every address. To see which you have, run `grep -n 'variable "cluster_endpoint_public_access_cidrs"' terraform/aws/variables.tf` in the groundx-on-prem folder you install from: no output means the release has no such setting. AWS IAM and Kubernetes access control still decide what each request may do. For a cluster this Terraform created, a change made outside Terraform, such as turning the public endpoint off in the AWS console or with the AWS CLI, is set back by the next `bin/environment eks` apply. A later apply that manages in-cluster resources (the cluster autoscaler Helm release, present when this Terraform created the cluster with autoscaling on) also needs API reach, through the kubeconfig named by the `kube_config_path` field of the `cluster` variable in `env.tfvars` (default `~/.kube/config`). On a private-only cluster that means the tunnel from `install-flow.md` § 2.1 is up and that field names its kubeconfig file. Terraform's Helm and Kubernetes providers were not tested with `tls-server-name`, so read the plan before applying.
+
 ## 5. Aligning Terraform with the chart's node-group labels
 
 The chart expects node-group label values under the **key `eyelevel_node`** (not the bare `node` key). The Terraform module produces five EKS-managed node groups (`cpu_memory`, `cpu_only`, `gpu_layout`, `gpu_ranker`, `gpu_summary`) with the matching labels.
