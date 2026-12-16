@@ -487,9 +487,13 @@ X-API-Key: YOUR_API_KEY
 |---|---|
 | `n` | Maximum processes to return; accepts 1–100, default 20 |
 | `status` | Filter by status: `queued`, `training`, `processing`, `complete`, `error`, `cancelled`, `active`, `inactive` |
+| `startTime` | Return only processes created at or after this time (inclusive); RFC3339 date-time, applied to process creation time |
+| `endTime` | Return only processes created before this time (exclusive); RFC3339 date-time, applied to process creation time |
 
 **Response:** `{ "processes": [...] }` — each process object (`IngestStatusLight`) has `id`
 (integer), `processId` (uuid), `status`, and `statusMessage`.
+
+**Errors:** 400 — Invalid time range.
 
 ## 8. document_list / GET /v1/ingest/documents
 
@@ -523,6 +527,8 @@ X-API-Key: YOUR_API_KEY
 | `sort` | Attribute to sort by: `name` or `created` |
 | `sortOrder` | `asc` or `desc` |
 | `status` | Filter by processing status (`queued`, `training`, `processing`, `complete`, `error`, `cancelled`, `active`, `inactive`) |
+| `startTime` | Return only documents created at or after this time (inclusive); RFC3339 date-time, applied to document creation time |
+| `endTime` | Return only documents created before this time (exclusive); RFC3339 date-time, applied to document creation time |
 | `nextToken` | Pagination token from a previous response |
 
 **Response:** `{ "documents": [...], "nextToken": "..." }` — `nextToken` is omitted when
@@ -530,7 +536,13 @@ no further pages exist. Each document in `documents` is a full `DocumentDetail` 
 (same fields as §10).
 
 **Pagination:** When results are truncated, the response includes a `nextToken` value.
-Pass it back in the next call to retrieve the next page.
+Pass it back in the next call to retrieve the next page. The page keeps the `startTime`
+and `endTime` range of the first request.
+Python SDK releases generated before these parameters have no `startTime` or `endTime`
+argument on §7 to §9; pass them as
+`request_options={"additional_query_parameters": {"startTime": ..., "endTime": ...}}`.
+
+**Errors:** 400 — Invalid time range.
 
 ## 9. document_lookup / GET /v1/ingest/documents/{id}
 
@@ -555,7 +567,7 @@ GET /v1/ingest/documents/1234?n=20
 X-API-Key: YOUR_API_KEY
 ```
 
-Accepts the same `n`, `filter`, `sort`, `sortOrder`, `status`, and `nextToken` query
+Accepts the same `n`, `filter`, `sort`, `sortOrder`, `status`, `startTime`, `endTime`, and `nextToken` query
 parameters as `document_list` (§8). The `status` parameter accepts 8 values: `queued`,
 `training`, `processing`, `complete`, `error`, `cancelled`, `active`, `inactive`. The
 `filter` parameter is a substring match on `fileName` — not the ingest-time `filter`
@@ -563,7 +575,8 @@ metadata object used for access control (§1.5).
 
 **Response:** `{ "documents": [...], "count": N, "remaining": N, "total": N, "nextToken": "..." }`
 — `count` is documents in this page, `total` is across all pages, `remaining` is
-documents not yet returned (null when none remain). Each document is a full `DocumentDetail` object (same fields as §10).
+documents not yet returned (null when none remain). With `startTime` or `endTime`, both count
+only documents in the range. Each document is a full `DocumentDetail` object (same fields as §10).
 
 **Accumulating all documents (Python SDK):**
 
@@ -587,7 +600,7 @@ while True:
 Pass `n=100` to minimise round trips. Stop when `next_token` is absent or
 `remaining` is `0`.
 
-**Errors:** 400 — invalid process, bucket, or group ID; 401 — unauthorized to access that
+**Errors:** 400 — Invalid ID or time range; 401 — unauthorized to access that
 resource.
 
 ## 10. document_get / GET /v1/ingest/document/{documentId}
