@@ -10,6 +10,17 @@ import estimate_workflow_requests as estimator
 
 
 class EstimateWorkflowRequestsTest(unittest.TestCase):
+    def test_pdf_classifier_is_once_per_eligible_file_and_split_is_conditional(self):
+        steps = {"doc-classify": {"all": {"prompt": {"request": "Classify"}}}}
+        report = estimator.estimate_request_fanout({"workflow": {"steps": steps}}, page_counts=[1, 10])
+        self.assertEqual([row["max_estimated_requests"] for row in report["per_document_estimates"]], [0, 1])
+        self.assertEqual(report["max_estimated_requests"], 1)
+        self.assertNotIn("conditional_requests", report)
+
+        steps["doc-split"] = {"all": {"prompt": {"request": "Find starts"}}}
+        report = estimator.estimate_request_fanout({"steps": steps}, page_counts=[10])
+        self.assertEqual(report["conditional_requests"], {"doc-split": "unknown", "per_document": "unknown"})
+
     def test_current_repro_blocks_chunk_level_custom_steps(self):
         workflow = {
             "customSteps": [

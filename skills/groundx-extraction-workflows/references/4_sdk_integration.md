@@ -45,16 +45,20 @@ derivation path.
 | Prove product upload or legacy normalization | Product YAML upload |
 
 Local scripts and interactive agents use the Python SDK by default. MCP is
-optional and prod-only. Configure `GROUNDX_API_KEY`; set `GROUNDX_BASE_URL`
-only for a non-default API environment. Dev structured extraction does not
-currently work. Use dev only when an operator confirms it supports the tested
-extraction path. Delegate endpoint semantics to `groundx-api`.
+optional and prod-only. Use the target environment's `GROUNDX_API_KEY`.
+For dev extraction, set `GROUNDX_BASE_URL=https://devapi.groundx.ai/api`.
+For prod, leave it unset. Delegate endpoint semantics to `groundx-api`.
 
 ## Output authority
 
 `documents.get_extract()` is the only source of customer extraction output.
 When present, save it unchanged as `output.json`. Harness writes no second
 customer-output artifact and never mutates the response.
+
+A split PDF has one document ID and one ordered array in `output.json`.
+Read `documentParts` on the parent X-Ray to pair results with original page ranges.
+An array without parts may contain ordinary rows. [Combined PDFs](3_prompt_pipeline.md#combined-pdfs)
+explains how to enable the steps.
 
 Always preserve `xray.json` when available, but never reconstruct customer
 output from X-Ray. If server extraction is missing, report that fact and keep

@@ -39,7 +39,7 @@ class ExtractionRunArtifacts:
     bucket_id: int
     process_id: str
     document_id: str
-    extract: dict[str, typing.Any]
+    extract: dict[str, typing.Any] | list[dict[str, typing.Any]]
     xray: dict[str, typing.Any]
 
 
@@ -239,7 +239,8 @@ class ExtractionWorkflowManager:
             poll_interval_seconds=poll_interval_seconds,
             max_polls=max_polls,
         )
-        extract = _to_plain_dict(self.gx_client.documents.get_extract(document_id=document_id))
+        raw = self.gx_client.documents.get_extract(document_id=document_id)
+        extract = [_to_plain_dict(item) for item in raw] if isinstance(raw, list) else _to_plain_dict(raw)
         xray = _to_plain_dict(self.gx_client.documents.get_xray(document_id=document_id))
         return ExtractionRunArtifacts(
             workflow_id="",

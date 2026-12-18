@@ -86,6 +86,10 @@ should expose the same concepts even if method names differ:
 - `ingest_and_debug(...)` — ingest a file and capture both `get_extract` and
   `get_xray`
 
+For a [combined PDF](3_prompt_pipeline.md#combined-pdfs), `ingest_and_debug`
+keeps one `document_id`. Match `artifacts.extract[i]` to
+`artifacts.xray["documentParts"][i]`. Keep repeated fields and source order.
+
 `groundx-api` remains the source of truth for endpoint semantics. This reference
 owns the extraction-specific order and the manager convention.
 

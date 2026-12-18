@@ -83,7 +83,10 @@ No arguments are required. Returns an array of operation descriptors each contai
 ### 4.2 Step 2 — Inspect the schema
 
 Call `describe_operation` with the `operationId` found in step 1 to retrieve the full
-argument schema for that operation.
+argument schema (`inputSchema`) and JSON response schema (`outputSchema`).
+Resolve `$ref` inside the returned schema against its `$defs`. For example,
+`Document_getExtract` can return an object or an array. See [extraction
+readback](03-discovery.md#4-step-3--call-the-operation) for protocol differences.
 
 ```
 describe_operation({ "operationId": "<id>" })

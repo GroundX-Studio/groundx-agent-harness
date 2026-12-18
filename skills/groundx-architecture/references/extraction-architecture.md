@@ -70,6 +70,12 @@ Extraction runs **after summary completes** in the ingest pipeline (per `data-fl
 
 The default path (extraction disabled or no extraction YAML attached) skips this stage and goes directly from summary to `process`.
 
+For a confirmed PDF split, summary writes one X-Ray with `documentParts`.
+One extraction request carries the parent ID. The worker selects each part's
+pages, chunks and document outputs before `Statement.load_xray`, runs the
+existing chain per part, then saves the ordered array and sends one callback.
+Without parts the ordinary extraction path is unchanged.
+
 ## 6. Security / compliance altitude
 
 Extraction is in-cluster by default. Two settings select the external Bedrock provider: a workflow engine with `service: bedrock`, and the chart's `extract.agent.serviceType: bedrock` for workflows that name no engine. On `s3` storage with a workflow engine, Bedrock receives prompts and `s3://` page-image references, which it reads from the customer's bucket. On `minio` (community MinIO and MinIO AIStor) or `s4` storage, and on `s3` storage when no workflow engine is set, prompts and page-image bytes leave the cluster inside the request to AWS. Other extraction engines keep their existing transport and trust-boundary behavior. For the full identity / trust model see `identity-and-trust.md`.

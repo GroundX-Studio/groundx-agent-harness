@@ -15,6 +15,12 @@ Open the repo's [`AGENTS.md`](https://github.com/eyelevelai/groundx-python/blob/
 as a router, then inspect `src/groundx/extract/`, `tests/extract/`,
 `.fernignore`, and the linked extraction contracts relevant to the change.
 
+For [combined PDFs](../../groundx-api/references/06-workflows.md#combined-pdfs),
+read the ordered array from `documents.get_extract()`. In 4.2.3, use
+`XRayDocument.select(first_page)` to read one part. `Document.load_xray` and
+`reassemble_custom_outputs_from_xray` reject a combined parent. Older versions
+may silently merge fields.
+
 ## 3.1 What the extract submodule is
 
 - Hand-written, in `.fernignore` (so it survives regen)

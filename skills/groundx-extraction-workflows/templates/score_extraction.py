@@ -837,6 +837,8 @@ def compare_extraction(
     Returns a report: per-field singleton results, per-group record results, a
     summary of (pass, total) per section, and an overall has_failure flag.
     """
+    if isinstance(extracted, list):
+        raise ValueError("Cannot score an array against one answer key. For combined PDFs, score each document separately in page order.")
     validated_accepted_values = validate_accepted_values(accepted_values, expected)
     validated_unordered_fields = validate_unordered_array_fields(unordered_array_fields, expected)
     comparison = _ComparisonPolicy(comparison_policy, expected, extracted, review_context, review_decisions) if comparison_policy is not None else None

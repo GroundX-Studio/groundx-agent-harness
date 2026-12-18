@@ -38,7 +38,14 @@ chunk — in sequence, so each scope's output is available to the stages below i
 
 ### 2.1 Pipeline stages
 
-Stages execute in this fixed order:
+On multi-page PDFs, two optional steps can run before the ordinary stages.
+`doc-classify` uses one document-summary request with the configured context
+limits. A later invoice may fall outside that context. `doc-split` scans all
+pages only when the answer is `"yes"` and the split step is configured. With
+fewer than two confirmed documents or an unresolved start, processing continues
+on the original PDF. Otherwise each document runs the stages separately.
+
+The ordinary stages run in this order:
 
 ```
 doc-summary → doc-keys → sect-summary → sect-instruct → sect-keys
@@ -47,6 +54,8 @@ doc-summary → doc-keys → sect-summary → sect-instruct → sect-keys
 
 | Step | Scope | Default behavior | On by default |
 |---|---|---|---|
+| `doc-classify` | Once per eligible PDF | Check for independent documents | No |
+| `doc-split` | After a positive check | Identify original page ranges | No |
 | `doc-summary` | Once per document | Summarizes the full document | Yes |
 | `doc-keys` | Once per document | Extracts key terms from the document | Yes |
 | `sect-summary` | Once per section | Summarizes each section | Yes |
@@ -247,6 +256,13 @@ steps = WorkflowSteps(
     chunk_keys=None,        # stage: chunk-keys
 )
 ```
+
+For [combined PDFs](../references/06-workflows.md#combined-pdfs), use structured
+`steps` for search alone or `workflow.steps` in complete extraction YAML.
+Python SDK 4.2.3 added `doc_classify` and `doc_split`.
+TypeScript uses the wire keys `"doc-classify"` and `"doc-split"`. Start with
+classification alone and confirm the reader accepts ordered arrays before
+enabling splitting.
 
 ## 7. Custom LLM endpoints
 

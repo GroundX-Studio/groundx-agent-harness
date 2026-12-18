@@ -55,14 +55,44 @@ Helm values live in `groundx-on-prem/references/engines.md` and are a different 
 Any pipeline step can be configured with either a custom prompt (using GroundX's
 built-in LLM) or a custom LLM endpoint.
 
+#### Combined PDFs
+
+Both steps are disabled by default. Use full processing. For search without
+extraction, pass structured `steps` at the top level on create or update.
+Omit `extract` and `metadataVersion`. GroundX derives the version.
+
+```json
+{
+  "name": "invoice-search",
+  "steps": {
+    "doc-classify": {
+      "all": {"prompt": {"request": {"prompt": "Does this PDF combine independent invoices? Return JSON with combined set to \"yes\", \"no\" or \"uncertain\"."}}}
+    },
+    "doc-split": {
+      "all": {
+        "when": {"source": "doc-classify", "field": "combined", "equals": "yes"},
+        "prompt": {"request": {"prompt": "Find original pages starting invoices. Return JSON arrays starts and uncertain. For a shared cover, include sharedSummaryThrough."}}
+      }
+    }
+  }
+}
+```
+
+For extraction, use the [full YAML workflow](../../groundx-extraction-workflows/references/3_prompt_pipeline.md#combined-pdfs).
+YAML uses `workflow.steps` and string requests. Keep the extraction groups,
+custom steps and agent chain. To turn splitting off, submit the complete YAML
+without `doc-split`. Remove both keys to stop classification.
+
 #### Pipeline-stage identifiers vs output field names
 
 There are two distinct vocabularies that share a prefix and are easy to confuse: the
-nine **pipeline-stage identifiers** (the keys on `WorkflowSteps`) and the eight
+**pipeline-stage identifiers** (the keys on `WorkflowSteps`) and the eight
 **output field names** (the values accepted by `WorkflowStepConfig.field`).
 
 | Pipeline-stage identifier (`WorkflowSteps` key / wire form) | Output field name (`WorkflowStepConfig.field` value) | Description |
 |---|---|---|
+| `doc-classify` | none | Optional multi-page PDF check. |
+| `doc-split` | none | Optional scan after a positive check. |
 | `doc-summary` | `doc-sum` | Document-level summary stage. |
 | `doc-keys` | `doc-keys` | Document-level keywords stage. |
 | `sect-summary` | `sect-sum` | Section-level summary stage. |

@@ -125,6 +125,31 @@ describe_operation({ "operationId": "Bucket_delete" })
 the `args` object in Step 3; it flattens path, query, and JSON body fields into one
 argument object.
 
+Check the deployed `serverVersion` and `groundx:ingest` scope before reading
+documents. With discovery response schemas (server 0.2.6), the existing
+`describe_operation` also returns `outputSchema` for JSON responses. Direct
+tools publish their schemas in `tools/list`. This adds no direct tools.
+
+For `describe_operation({"operationId":"Document_getExtract"})`, the relevant
+fields are shown below. Describe `Document_getXray` to find `documentParts`.
+Resolve any `$ref` against `$defs` in the returned schema.
+
+```json
+{
+  "inputSchema": {
+    "type": "object",
+    "required": ["documentId"],
+    "properties": {"documentId": {"type": "string", "format": "uuid"}}
+  },
+  "outputSchema": {
+    "oneOf": [
+      {"type": "object", "additionalProperties": true},
+      {"type": "array", "items": {"type": "object", "additionalProperties": true}}
+    ]
+  }
+}
+```
+
 ---
 
 ## 4. Step 3 — Call the operation
@@ -157,7 +182,22 @@ resolves placement from the operation schema.
 }
 ```
 
-JSON object responses keep the GroundX API response shape. When an operation returns
+For an extraction, use the original document ID.
+
+```text
+call_operation({"operationId":"Document_getExtract","args":{"documentId":"9f7c11a6-24b8-4d52-a9f3-90a7e70a9e49"}})
+```
+
+The JSON value matches REST and the SDKs. One invoice may return
+`{"invoice":{"number":"A"}}`. A split PDF with two invoices returns
+`[{"invoice":{"number":"A"}},{"invoice":{"number":"B"}}]` in source order.
+Check X-Ray `documentParts` to distinguish split documents from flat rows.
+
+On MCP 2026-07-28 read `structuredContent` when present, including an empty
+array. Older protocols allow structured objects only. For arrays, parse the
+JSON in the single text block once. Do not unwrap or merge the items.
+
+When an operation returns
 declared non-JSON text, `call_operation` returns the media type and decoded text in an
 envelope. For example, `Workflow_get` with `format: "yaml"` returns:
 
@@ -216,8 +256,8 @@ Discovery does not bypass scope checks; the same rules are enforced on the defau
 | Step | Tool | Key argument | Returns |
 |---|---|---|---|
 | 1. Browse | `list_operations` | `{}` | `{ endpoints: [{ operationId, method, path, summary, description }] }` |
-| 2. Inspect | `describe_operation` | `{ "operationId": "..." }` | EndpointDetail with `parameters[]` and `inputSchema` |
-| 3. Execute | `call_operation` | `{ "operationId": "...", "args": { ... } }` | JSON API object, or `{ contentType, body }` for non-JSON text |
+| 2. Inspect | `describe_operation` | `{ "operationId": "..." }` | EndpointDetail with `parameters[]`, `inputSchema` and JSON `outputSchema` |
+| 3. Execute | `call_operation` | `{ "operationId": "...", "args": { ... } }` | JSON API object or array, or `{ contentType, body }` for non-JSON text |
 
 Argument-name invariant: `operationId` (camelCase, no underscore) is the correct key for
 both `describe_operation` and `call_operation`.

@@ -11,6 +11,7 @@ from pathlib import Path
 import sys
 import types
 
+import pytest
 from pypdf import PdfWriter
 
 
@@ -20,6 +21,8 @@ if str(TEMPLATES) not in sys.path:
 
 import batch_extraction  # noqa: E402
 import run_extraction  # noqa: E402
+import prompt_manager  # noqa: E402
+import score_extraction  # noqa: E402
 
 
 def ns(**kwargs):
@@ -83,14 +86,14 @@ def _write_pdf(path: Path) -> None:
         writer.write(handle)
 
 
-def _run_fresh(tmp_path: Path, monkeypatch) -> int:
+def _run_fresh(tmp_path: Path, monkeypatch, client=_LiveGroundX) -> int:
     yaml_path = tmp_path / "prompt.yaml"
     pdf_path = tmp_path / "document.pdf"
     yaml_path.write_text(BUSINESS_LOGIC_YAML, encoding="utf-8")
     _write_pdf(pdf_path)
 
     monkeypatch.setenv("GROUNDX_API_KEY", "test-key")
-    monkeypatch.setattr(run_extraction, "GroundX", _LiveGroundX)
+    monkeypatch.setattr(run_extraction, "GroundX", client)
     monkeypatch.setattr(run_extraction, "Document", lambda **kwargs: kwargs)
     monkeypatch.setattr(
         sys,
@@ -122,6 +125,37 @@ def test_fresh_run_with_dedupe_metadata_writes_only_raw_server_output(tmp_path, 
     assert len(json.loads((tmp_path / "output.json").read_text())["charges"]) == 2
     assert not (tmp_path / "business_logic_metadata.json").exists()
     assert not (tmp_path / "final_output.json").exists()
+
+
+def test_combined_pdf_keeps_one_raw_result_per_invoice(tmp_path, monkeypatch):
+    invoices = [{"statement": {"account": key}, **RAW_EXTRACT} for key in ("B", "A")]
+    xray = {"documentParts": [
+        {"firstPage": 2, "lastPage": 3, "firstChunk": 1, "chunkCount": 4},
+        {"firstPage": 4, "lastPage": 6, "firstChunk": 5, "chunkCount": 3},
+    ]}
+    gx = _LiveGroundX()
+    gx.documents.get_extract = lambda **kwargs: invoices
+    gx.documents.get_xray = lambda **kwargs: xray
+    assert _run_fresh(tmp_path, monkeypatch, lambda **kwargs: gx) == 0
+    assert json.loads((tmp_path / "output.json").read_text()) == invoices
+
+    (tmp_path / "output.json").unlink()
+    monkeypatch.setattr(sys, "argv", [
+        "run_extraction.py", "--resume", "--out", str(tmp_path), "--require-raw-extract",
+    ])
+    assert run_extraction.main() == 0
+    assert json.loads((tmp_path / "output.json").read_text()) == invoices
+    assert json.loads((tmp_path / "xray.json").read_text()) == xray
+    assert json.loads((tmp_path / "output_provenance.json").read_text())["document_id"] == "document-1"
+
+    monkeypatch.setattr(prompt_manager, "Document", lambda **kwargs: kwargs)
+    artifacts = prompt_manager.ExtractionWorkflowManager(gx).ingest_and_debug(
+        bucket_id=101, file_path="document.pdf"
+    )
+    assert artifacts.extract == invoices
+    assert run_extraction._extract_group_counts(invoices, xray) == {"documents": 2}
+    with pytest.raises(ValueError, match="one answer key"):
+        score_extraction.compare_extraction(invoices, {"singleton": {}})
 
 
 def test_resumed_run_ignores_business_logic_sidecars(tmp_path, monkeypatch):

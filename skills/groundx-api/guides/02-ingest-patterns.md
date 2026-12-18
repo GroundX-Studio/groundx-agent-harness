@@ -324,6 +324,11 @@ Workflows are a critical concept for any non-trivial GroundX integration. They e
 domain-specific RAG tuning, document classification, and structured extraction
 pipelines. See `guides/09-workflows.md` for the full pipeline guide.
 
+For [combined PDFs](../references/06-workflows.md#combined-pdfs), attach the
+workflow before ingest, upload once with full processing and poll the original
+ID. Check X-Ray `documentParts` for confirmed ranges. When extraction runs,
+read one result per range in the same order.
+
 ## 10. Controlling processing depth with `processLevel`
 
 Each document in an ingest request accepts an optional `processLevel` field. It controls

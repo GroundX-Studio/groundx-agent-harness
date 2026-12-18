@@ -7,6 +7,7 @@ no-code path before SDK or REST fallback when the UI already exposes one.
 | File or state | Dashboard affordance | API fallback |
 | --- | --- | --- |
 | PDF or image-backed document with visual output | X-Ray viewer or source-view surface when available. | `document_getxray` or `xrayUrl` for the full X-Ray payload. |
+| Combined PDF | Use **Download** for raw X-Ray when available. | Read `documentParts` via `Document_getXray` and the ordered extraction via `Document_getExtract` on the same ID. |
 | `.xlsx` | Viewer may not render a page-style X-Ray. Use **Download** when available to retrieve raw X-Ray JSON. | `document_getxray` or `xrayUrl`. |
 | `.docx` | Viewer may not render a page-style X-Ray. Use **Download** when available to retrieve raw X-Ray JSON. | `document_getxray` or `xrayUrl`. |
 | Non-visual or converted formats | Prefer **Download** for raw X-Ray JSON if the dashboard exposes it. | `document_getxray` or `xrayUrl`. |
