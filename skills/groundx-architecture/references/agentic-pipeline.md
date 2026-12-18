@@ -24,6 +24,13 @@ The pipeline is **gated** by `processLevel`. When `processLevel = none`, no agen
 
 When extraction is enabled (per `extraction-architecture.md`), the **Extract microservice runs against the X-Ray** — not against the raw layout-map output. Sequencing: layout → agentic pipeline → X-Ray → extraction.
 
+On an eligible multi-page PDF, optional `doc-classify` uses the initial
+chunks and the same input limits as document summary. A positive result
+allows a configured `doc-split` to locate independent documents before the
+ordinary document prompts. Each confirmed range runs separately. Search and
+X-Ray keep the original document ID and page numbers. A shared cover stays
+searchable outside the ranges. Both steps are disabled by default.
+
 ## 4. System altitude
 
 The agentic pipeline runs through the **summary triple** of pods:

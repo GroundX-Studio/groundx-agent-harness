@@ -157,10 +157,8 @@ lookup, and `--create-bucket-name` when the command should create a new bucket.
 Use `--dry-run` first for local parsing, fanout estimation, and planned actions.
 It makes no live API call and does not prove server acceptance.
 
-**Full local run:** when you need prod deploy + ingest + poll + X-Ray +
-extract output, use `run_extraction.py`. Dev structured extraction does not
-currently work; do not run this path against dev unless an operator explicitly
-confirms it is available. The runner writes `output.json` only for the
+**Full local run:** use `run_extraction.py` for workflow deployment, ingest,
+polling, X-Ray and extraction in dev or prod. The runner writes `output.json` only for the
 raw GroundX `get_extract` payload. If raw extract is unavailable, it preserves
 `xray.json` without synthesizing output. Add
 `--require-raw-extract` when missing `output.json` should fail the run. The
@@ -209,9 +207,8 @@ Codex, follow `groundx-api` operation semantics with the selected
 environment's `GROUNDX_API_KEY`. A partner acting for a customer instead uses
 `PARTNER_API_KEY` plus `CUSTOMER_USERNAME`; the actor is privileged, while the
 selected customer owns every workflow relationship and document operation. Use the GroundX Python SDK by default.
-Full live extraction should target prod unless an operator confirms dev
-extraction is available. For dev non-extraction API/debug calls, set
-`GROUNDX_BASE_URL=https://devapi.groundx.ai/api`; for prod, leave it unset.
+For dev extraction, set
+`GROUNDX_BASE_URL=https://devapi.groundx.ai/api`. For prod, leave it unset.
 GroundX MCP is optional and prod-only. The extraction skill remains the schema
 authoring reference; `groundx-api` remains the operation-semantics reference.
 
@@ -241,6 +238,11 @@ The manual operation loop is:
 ```
 
 ### 3.4 Compare to Expected Answers
+
+For [combined PDFs](3_prompt_pipeline.md#combined-pdfs), check `xray.json` for
+`documentParts`. Keep the full `output.json` array and match each item to its
+own [answer key](5_validation.md#combined-pdfs) before scoring. The commands
+below take one object per answer key.
 
 ```bash
 python score_extraction.py output.json expected_answers.json

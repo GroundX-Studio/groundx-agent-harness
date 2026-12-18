@@ -143,6 +143,9 @@ def estimate_request_fanout(
     page_counts = [int(pages) for pages in (page_counts or []) if int(pages) > 0]
     steps, section_strategy = _workflow_contract(workflow)
     counts = _step_counts(steps)
+    fixed = (workflow.get("workflow") or workflow).get("steps") or {}
+    classify = bool((fixed.get("doc-classify") or {}).get("all"))
+    split = classify and bool((fixed.get("doc-split") or {}).get("all"))
     page_scenarios, sample_confidence = _page_scenarios(
         page_counts,
         expected_pages,
@@ -156,6 +159,7 @@ def estimate_request_fanout(
     per_document_estimates: list[dict] = []
     for page_scenario in page_scenarios:
         pages = int(page_scenario["pages"])
+        classifier_requests = int(classify and pages > 1)
         for density_scenario in density_scenarios:
             density = float(density_scenario["chunks_per_page"])
             chunk_requests = pages * density * counts["chunk"]
@@ -168,6 +172,7 @@ def estimate_request_fanout(
                 math.ceil(chunk_requests)
                 + (math.ceil(section_requests) if section_requests is not None else 0)
                 + counts["document"]
+                + classifier_requests
             )
             scenarios.append(
                 {
@@ -180,6 +185,7 @@ def estimate_request_fanout(
                         math.ceil(section_requests) if section_requests is not None else "unknown_high_risk"
                     ),
                     "document_requests": counts["document"],
+                    "classifier_requests": classifier_requests,
                     "estimated_requests": total,
                 }
             )
@@ -190,7 +196,7 @@ def estimate_request_fanout(
             density = float(density_scenario["chunks_per_page"])
             section_requests = pages * counts["section"] if section_strategy_is_page else 0
             total = math.ceil(pages * density * counts["chunk"]) + math.ceil(section_requests) + counts["document"]
-            per_doc_max = max(per_doc_max, total)
+            per_doc_max = max(per_doc_max, total + int(classify and pages > 1))
         per_document_estimates.append({"pages": pages, "max_estimated_requests": per_doc_max})
 
     max_estimate = max((scenario["estimated_requests"] for scenario in scenarios), default=0)
@@ -203,7 +209,7 @@ def estimate_request_fanout(
     else:
         risk_status = "ok"
 
-    return {
+    report = {
         "risk_status": risk_status,
         "cap": cap,
         "warning_threshold": warning_threshold,
@@ -222,6 +228,13 @@ def estimate_request_fanout(
         "per_document_estimates": per_document_estimates,
         "recommended_action": _recommended_action(risk_status, unknown_section_fanout),
     }
+    if split and any(row["classifier_requests"] for row in scenarios):
+        report["conditional_requests"] = {"doc-split": "unknown", "per_document": "unknown"}
+        report["recommended_action"] += (
+            " The estimate excludes the conditional scan and repeated workflow requests."
+            " Their costs depend on model capacity and the number of documents."
+        )
+    return report
 
 
 def _recommended_action(risk_status: str, unknown_section_fanout: bool) -> str:

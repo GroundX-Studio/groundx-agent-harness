@@ -240,6 +240,49 @@ instead of an array, the workflow group is wired to the wrong custom step kind.
 Move that workflow group to a repeating custom step or split it into a real
 group with the right step kind.
 
+### Combined PDFs
+
+When a PDF may contain separate invoices or pay statements, enable `doc-classify`
+first. Both PDF steps are off by default. In the [document routing
+example](../examples/document-routing/prompt.yaml), insert this block under
+`workflow` beside `custom_steps`. Keep `extraction_policy_version: v1`,
+the existing custom steps, agent chain and groups. Use full processing.
+
+```yaml
+  steps:
+    doc-classify:
+      all:
+        prompt:
+          request: >-
+            Does this PDF contain multiple independently issued documents?
+            A single invoice may list several accounts. Return JSON with
+            combined set to "yes", "no" or "uncertain".
+    doc-split:
+      all:
+        when: {source: doc-classify, field: combined, equals: "yes"}
+        prompt:
+          request: >-
+            Identify original page numbers where independent documents begin.
+            Return JSON arrays starts and uncertain. For a shared summary, set
+            sharedSummaryThrough to its last page number.
+```
+
+Omit `doc-split` for the first run. An eligible multi-page PDF with usable input
+costs one classifier request using the same text and page image limits as document
+summary. It can miss documents starting beyond that context. Check
+`customDocumentOutputs["doc-classify"]._workflowResult.value.combined` in X-Ray.
+
+Add `doc-split` when the reader accepts an array. Only `"yes"` triggers a full
+scan. Scan cost depends on model capacity. For example, 1,000 pages at ten pages
+per request with two pages of overlap need 125 initial requests. Uncertain starts
+can require one follow-up per disputed region. Fewer than two confirmed documents
+or an unresolved start keeps ordinary processing.
+
+GroundX runs the existing workflow once per confirmed document. One upload keeps
+one document ID. X-Ray `documentParts` identifies the documents, and `get_extract`
+returns one object per document in the same order. A shared cover remains
+searchable and adds no result. [Score each document separately](5_validation.md#combined-pdfs).
+
 ### 6.5 Run extractors only on relevant pages
 
 Use a page classifier when several extractors run on every page but most pages need few or none. The classifier costs one extra model call per page. It saves calls only when it skips more extractor calls than it adds. If every page needs the same fields, run the extractor directly.

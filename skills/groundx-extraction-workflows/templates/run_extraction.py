@@ -570,7 +570,7 @@ def derive_extraction_artifacts(
     source = "get_extract"
 
     try:
-        fetched = _to_plain_dict(
+        fetched = _to_plain_value(
             gx.documents.get_extract(
                 document_id=document_id,
                 **_request_options_kwargs(request_options),
@@ -581,10 +581,11 @@ def derive_extraction_artifacts(
         if rl:
             rl.event("extract.get_extract_unavailable", reason=str(e)[:200])
 
-    if isinstance(fetched, dict) and fetched:
+    rows = isinstance(fetched, list) and all(isinstance(row, dict) for row in fetched)
+    if fetched and (isinstance(fetched, dict) or rows):
         raw_extract = fetched
     else:
-        if isinstance(fetched, dict) and rl:
+        if isinstance(fetched, (dict, list)) and rl:
             rl.event("extract.get_extract_empty")
         source = "get_extract_unavailable"
 
@@ -599,8 +600,10 @@ def _has_countable_extracted_value(value: typing.Any) -> bool:
     return value not in (None, "", [])
 
 
-def _extract_group_counts(extract_dict: dict) -> dict[str, int]:
+def _extract_group_counts(extract_dict: dict | list[dict], xray: dict) -> dict[str, int]:
     """Return a domain-neutral summary of top-level extraction output."""
+    if isinstance(extract_dict, list):
+        return {"documents" if xray.get("documentParts") else "rows": len(extract_dict)}
     counts: dict[str, int] = {}
     for group, value in extract_dict.items():
         if isinstance(value, list):
@@ -660,18 +663,16 @@ def _write_completed_artifacts(
     _write_json(xray_path, xray_dict)
     rl.event("xray.captured", path=xray_path, chunks=len(xray_dict.get("chunks") or []))
 
-    output_for_summary = None
     raw_extract = artifacts["raw_extract"]
 
     if raw_extract is not None:
         _write_json(extract_path, raw_extract)
         _write_output_provenance(out_dir, process_id=process_id, document_id=document_id)
-        output_for_summary = raw_extract
         rl.event("extract.captured", path=extract_path, source="get_extract")
     else:
         rl.event("extract.raw_unavailable", output_json_written=False)
 
-    group_counts = _extract_group_counts(output_for_summary or {})
+    group_counts = _extract_group_counts(raw_extract or {}, xray_dict)
     rl.event("extract.summary", source=artifacts["source"], group_counts=group_counts)
     return artifacts, group_counts
 

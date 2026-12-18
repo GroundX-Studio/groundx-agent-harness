@@ -1082,6 +1082,15 @@ def test_raw_xray_capture_decodes_gzip_and_never_fetches_nested_asset_urls():
     assert len(requests) == 4
 
 
+def test_row_array_without_document_parts_stays_one_document():
+    gx = ResumeGroundX()
+    rows = [{"code": "A"}, {"code": "A"}]
+    gx.documents.get_extract = lambda **kwargs: rows
+    artifacts = run_extraction.derive_extraction_artifacts(gx, "doc-1")
+    assert artifacts["raw_extract"] == rows
+    assert run_extraction._extract_group_counts(rows, artifacts["xray"]) == {"rows": 2}
+
+
 def test_extract_artifacts_treats_empty_get_extract_dict_as_raw_unavailable():
     rl = RecordingLog()
     gx = ns(

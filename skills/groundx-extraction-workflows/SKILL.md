@@ -18,6 +18,7 @@ and [insurance claim](examples/insurance-claim/prompt.yaml) examples show how to
 
 For page classification, use [boolean flags](examples/page-routing/prompt.yaml) when several extractors can apply,
 or [a numeric form code](examples/numeric-page-routing/prompt.yaml) when just one applies.
+For multiple invoices or employees in one PDF, see [combined PDFs](references/3_prompt_pipeline.md#combined-pdfs).
 For document classification, [choose by document type](examples/document-routing/prompt.yaml) using a string such as `"invoice"` or `"purchase_order"`.
 
 To pass a value to later steps, see [how to reuse statement units on every page](examples/document-context/prompt.yaml).

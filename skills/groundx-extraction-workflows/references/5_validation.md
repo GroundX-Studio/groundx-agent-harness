@@ -61,6 +61,24 @@ the field needs a tighter prompt or escalation. For groups, a single bad
 field no longer zeroes the record — the per-field breakdown names exactly
 what to fix.
 
+### Combined PDFs
+
+Keep raw `output.json` intact. For a split PDF, load `documentParts` from
+`xray.json`, then load one independently reviewed answer key per range in page
+order. For example, with a shared cover and two invoices, supply two keys.
+
+```python
+import score_extraction as score
+
+parts = xray["documentParts"]
+if not isinstance(output, list) or len(output) != len(parts) or len(keys) != len(parts):
+    raise ValueError("Expected one result and one answer key per document")
+reports = [score.compare_extraction(result, key) for result, key in zip(output, keys)]
+```
+
+The single-key scorer, batch tools and iteration loop cannot score the entire
+array as one document. Without `documentParts` an array can represent rows.
+
 ### 1.1 Three ways to score
 
 | tool | scope | ingest? |

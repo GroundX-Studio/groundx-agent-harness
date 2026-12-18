@@ -10,7 +10,7 @@ attaching the workflow.
 | Situation | Use |
 | --- | --- |
 | User wants one local deploy command for a finished YAML | `templates/deploy_workflow.py` |
-| User wants prod deploy + ingest + poll + X-Ray + extract | `templates/run_extraction.py` |
+| User wants deploy + ingest + poll + X-Ray + extract | `templates/run_extraction.py` |
 | Agent has prod GroundX MCP tools already connected | `groundx-api` MCP tools are optional |
 
 ## Template Setup
@@ -45,9 +45,8 @@ customer username owns the workflow, bucket, ingest, and readback. Do not set
 `GROUNDX_API_KEY` with either delegated variable. The templates reject missing
 or mixed mode configuration before calling the SDK.
 
-Use a prod key for live structured extraction. Dev extraction does not currently work; only use
-dev for deploy/run/extract if an operator explicitly confirms it is available.
-For dev non-extraction API/debug calls, also set
+Use credentials for the target environment throughout deployment, ingest,
+polling and extraction retrieval. For dev, set
 `GROUNDX_BASE_URL=https://devapi.groundx.ai/api`. For prod, leave
 `GROUNDX_BASE_URL` unset. Leave API keys out of prompts and command-line arguments.
 
@@ -164,9 +163,7 @@ another provider or model without verifying its limit.
 
 Use this path only when GroundX MCP tools are already visible in the agent
 session and the target environment is prod. GroundX MCP is optional and prod-only.
-For dev API/debug work, use the local Python SDK with
-`GROUNDX_BASE_URL=https://devapi.groundx.ai/api`; do not run live structured
-extraction in dev unless an operator explicitly confirms it is available.
+For dev extraction, use the Python SDK with the dev settings above.
 
 1. Validate the authored YAML with `workflow_validate`, except recovered legacy
    YAML containing `legacy_policy_default_provenance`, which goes directly to
@@ -226,6 +223,11 @@ validation, and does not require `GROUNDX_API_KEY`.
 
 ## Verify Deployment
 
+For [combined PDFs](3_prompt_pipeline.md#combined-pdfs), deploy the complete
+YAML on each update. Remove `doc-split` to retain just the classification
+decision. Remove both steps to stop classification. Verify the updated YAML
+and check the X-Ray on a fresh full ingest.
+
 After a live deploy:
 
 1. Confirm the command printed `workflow created` or `workflow updated`.
@@ -255,10 +257,8 @@ Use either `GROUNDX_API_KEY`, or both `PARTNER_API_KEY` and
 `X-Customer-Key` to every customer-scoped API call. The object-store presigned
 upload does not receive that header. Do not pass API keys as command-line arguments.
 
-Use a different `GROUNDX_API_KEY` or `PARTNER_API_KEY` per environment. Prod live extraction leaves
-`GROUNDX_BASE_URL` unset or sets `https://api.groundx.ai/api`. Dev API/debug
-calls use `GROUNDX_BASE_URL=https://devapi.groundx.ai/api`, but dev structured
-extraction is unavailable unless an operator confirms otherwise.
+Use a different `GROUNDX_API_KEY` or `PARTNER_API_KEY` per environment.
+Keep the same environment settings for the entire run.
 
 ## Outputs
 

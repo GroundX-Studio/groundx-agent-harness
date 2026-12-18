@@ -133,10 +133,9 @@ product behavior.
 
 ## 6. Run Extraction And Inspect Evidence
 
-Use `run_extraction.py` for one prod document or `batch_extraction.py` for a
-live prod batch. Dev structured extraction does not currently work; use dev only
-for non-extraction API/debug calls unless an operator explicitly confirms dev
-extraction is available. Retrieve:
+Use `run_extraction.py` for one document or `batch_extraction.py` for a batch.
+For dev, use dev credentials and set `GROUNDX_BASE_URL=https://devapi.groundx.ai/api`.
+For prod, leave the base URL unset. Retrieve the following files.
 
 - `workflow.json`
 - `output.json` when raw GroundX `get_extract` is available

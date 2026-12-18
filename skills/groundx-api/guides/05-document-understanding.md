@@ -208,11 +208,21 @@ processing depth for extraction because it keeps GroundX's agentic reprocessing 
 `processLevel: none` skips that reprocessing and should not be used for extraction
 workflows.
 
-**MCP:**
+With `groundx:ingest`, inspect `describe_operation` for `Document_getExtract`
+and `Document_getXray`. Use `call_operation` for the extraction.
+
 ```json
-{ "documentId": "9f7c11a6-24b8-4d52-a9f3-90a7e70a9e49" }
+{"operationId":"Document_getExtract","args":{"documentId":"9f7c11a6-24b8-4d52-a9f3-90a7e70a9e49"}}
 ```
-Tool: `document_getextract`
+
+REST, Python `client.documents.get_extract(document_id=...)`, TypeScript
+`client.documents.getExtract(id)` and MCP return the same JSON value.
+An ordinary invoice might return `{"invoice":{"number":"A"}}`. A shared
+cover followed by two invoices on pages 2 to 3 and 4 to 6 returns
+`[{"invoice":{"number":"A"}},{"invoice":{"number":"B"}}]`. Check
+`documentParts` in X-Ray before treating an array as separate documents.
+On MCP 2026-07-28 read `structuredContent`. Older clients receive arrays as
+JSON text. Parse it once.
 
 See §15 in 02-documents.md for the operation reference. Use `groundx-extraction-workflows` first
 for schema-first extraction authoring, then return here for workflow registration,

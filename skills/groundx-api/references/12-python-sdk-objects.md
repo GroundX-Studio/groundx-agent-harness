@@ -230,7 +230,9 @@ Maps each pipeline stage to a `WorkflowStep`. Wire form documented at `06-workfl
 | `chunk-instruct` | `chunk_instruct` | `Optional[WorkflowStep]` | no | |
 | `chunk-keys` | `chunk_keys` | `Optional[WorkflowStep]` | no | |
 | `chunk-summary` | `chunk_summary` | `Optional[WorkflowStep]` | no | |
+| `doc-classify` | `doc_classify` | `Optional[WorkflowStep]` | no | Multi-page PDF check |
 | `doc-keys` | `doc_keys` | `Optional[WorkflowStep]` | no | |
+| `doc-split` | `doc_split` | `Optional[WorkflowStep]` | no | Requires the positive check |
 | `doc-summary` | `doc_summary` | `Optional[WorkflowStep]` | no | |
 | `search-query` | `search_query` | `Optional[WorkflowStep]` | no | |
 | `sect-instruct` | `sect_instruct` | `Optional[WorkflowStep]` | no | |
@@ -245,12 +247,20 @@ steps = WorkflowSteps(
 client.workflows.create(name="my-workflow", steps=steps)
 ```
 
+For [combined PDFs](06-workflows.md#combined-pdfs), Python SDK 4.2.3 added
+`doc_classify`, `doc_split` and `DocumentXray.document_parts` (`documentParts` on the wire).
+Use `WorkflowPromptGroup(request=WorkflowPrompt(prompt=...))` and set `when` on
+the split step's `all_` config. With older SDKs, use REST for search or submit
+the full YAML with `client.create_extraction_workflow(path=..., name=...)`.
+
 ## 9. Pipeline stage identifiers vs output field names
 
 Two distinct vocabularies that share a prefix and are easy to confuse:
 
 | Pipeline-stage identifier (key on `WorkflowSteps` / wire form) | Output field name (value on `WorkflowStepConfig.field`) | Description |
 |---|---|---|
+| `doc-classify` | none | Optional multi-page PDF check. |
+| `doc-split` | none | Optional scan after a positive check. |
 | `doc-summary` | `doc-sum` | Document-level summary stage. |
 | `doc-keys` | `doc-keys` | Document-level keywords stage. |
 | `sect-summary` | `sect-sum` | Section-level summary stage. |

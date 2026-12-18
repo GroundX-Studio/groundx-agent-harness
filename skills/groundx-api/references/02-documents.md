@@ -897,9 +897,14 @@ for the documentId you provided`) for every document, regardless of `processLeve
 `processLevel: full` produces the X-Ray (§16) but **does not** produce extractions on
 its own.
 
-The response is a freeform JSON object whose shape is determined by the workflow's
-extract steps. See `06-workflows.md` for workflow authoring and the `groundx-extraction-workflows`
-skill for schema-first extraction authoring.
+The response is a JSON object or an array of objects. With X-Ray
+`documentParts`, result `i` belongs to part `i` in original page order. A
+shared cover contributes no extra result. Other workflows may return flat
+rows. See [combined PDFs](06-workflows.md#combined-pdfs).
+
+Use `groundx:ingest` for MCP. Check `outputSchema` and read
+`structuredContent` when present. On older protocols parse an array from
+the JSON text block once.
 
 **MCP discovery:** List operations and describe `Document_getExtract` first, then:
 ```json
@@ -926,6 +931,11 @@ X-API-Key: YOUR_API_KEY
 Retrieve X-Ray data for a document. X-Ray is a detailed structural analysis produced
 during ingest. The response is a freeform JSON object. The document object returned by
 `document_get` (§10) includes a `xrayUrl` field pointing to the full X-Ray payload.
+
+For a classified PDF inspect `customDocumentOutputs["doc-classify"]._workflowResult.value.combined`.
+Only `documentParts` confirms a split. Each entry has inclusive, one-based
+`firstPage` and `lastPage`, plus zero-based `firstChunk` and `chunkCount`
+in the parent `chunks` array. The document ID stays the same.
 
 **MCP discovery:** List operations and describe `Document_getXray` first, then:
 ```json
