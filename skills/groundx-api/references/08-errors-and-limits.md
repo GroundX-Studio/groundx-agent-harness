@@ -78,7 +78,7 @@ The following operations return paginated results with a `nextToken` cursor:
 
 | Operation | Paginated resource |
 |---|---|
-| `document_list` | All documents in the account |
+| `document_list` | Account documents, optionally filtered by up to 100 document IDs |
 | `document_lookup` | Documents by processId, bucketId, or groupId |
 | `bucket_list` | All buckets in the account |
 | `group_list` | All groups in the account |

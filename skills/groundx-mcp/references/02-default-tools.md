@@ -143,6 +143,11 @@ operations via `call_operation`.
 
 ## 5. Usage Notes
 
+- For known IDs across buckets, check the deployed `document_list` input
+  schema for `documentIds`. Pass an array of up to 100 distinct UUIDs and
+  `n: 100`. Skip empty selections and match returned documents by ID.
+  Follow `nextToken` when present. Missing or inaccessible IDs are omitted.
+
 - Always use the normalized lowercase_underscore name (e.g., `document_ingestremote`), not the
   PascalCase operationId (e.g., `Document_ingestRemote`), when calling a default tool directly.
 - Ingest is asynchronous. `document_ingestremote` returns a `processId`. Poll
