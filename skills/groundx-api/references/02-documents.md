@@ -497,7 +497,25 @@ X-API-Key: YOUR_API_KEY
 
 ## 8. document_list / GET /v1/ingest/documents
 
-List all documents across all resources in the account.
+List documents across buckets in the account.
+
+**Known IDs.** Check that the deployed list operation supports `documentIds`.
+Deduplicate IDs and skip empty selections. Send up to 100 UUIDs per request
+with `n=100`. The API skips invalid IDs. If no valid IDs remain, the ID filter
+does not apply. Match results by `documentId` and reject unrelated results.
+Missing and inaccessible documents are omitted. Older deployments can ignore
+unknown parameters.
+
+```http
+GET /v1/ingest/documents?documentIds=123e4567-e89b-12d3-a456-426614174000,9f7c11a6-24b8-4d52-a9f3-90a7e70a9e49&n=100
+```
+
+Python and TypeScript added this filter in SDK 4.2.4. Pass a list of UUIDs
+to either SDK. Use REST with older versions.
+
+- Python: `client.documents.list(document_ids=ids, n=100)`
+- TypeScript: `await client.documents.list({ documentIds: ids, n: 100 })`
+- MCP: pass `documentIds` as an array to `document_list` when its schema includes the field.
 
 **MCP discovery:** List operations and describe `Document_list` first, then:
 ```json
@@ -523,6 +541,7 @@ X-API-Key: YOUR_API_KEY
 | Parameter | Description |
 |---|---|
 | `n` | Maximum documents to return; accepts 1–100, default 20 |
+| `documentIds` | Optional list of 1 to 100 UUIDs. Use one comma-separated query parameter in REST. |
 | `filter` | Return only documents whose name contains this string. **Not the same as the `filter` metadata object used at ingest time** — this is a simple substring match on `fileName`, not the access-control pre-filter. |
 | `sort` | Attribute to sort by: `name` or `created` |
 | `sortOrder` | `asc` or `desc` |
@@ -537,12 +556,12 @@ no further pages exist. Each document in `documents` is a full `DocumentDetail` 
 
 **Pagination:** When results are truncated, the response includes a `nextToken` value.
 Pass it back in the next call to retrieve the next page. The page keeps the `startTime`
-and `endTime` range of the first request.
+and `endTime` range of the first request. It also keeps the original document IDs.
 Python SDK releases generated before these parameters have no `startTime` or `endTime`
 argument on §7 to §9; pass them as
 `request_options={"additional_query_parameters": {"startTime": ..., "endTime": ...}}`.
 
-**Errors:** 400 — Invalid time range.
+**Errors:** 400 — Invalid time range or more than 100 ID entries.
 
 ## 9. document_lookup / GET /v1/ingest/documents/{id}
 
@@ -568,7 +587,7 @@ X-API-Key: YOUR_API_KEY
 ```
 
 Accepts the same `n`, `filter`, `sort`, `sortOrder`, `status`, `startTime`, `endTime`, and `nextToken` query
-parameters as `document_list` (§8). The `status` parameter accepts 8 values: `queued`,
+parameters as `document_list` (§8). Only the account list supports `documentIds`. The `status` parameter accepts 8 values: `queued`,
 `training`, `processing`, `complete`, `error`, `cancelled`, `active`, `inactive`. The
 `filter` parameter is a substring match on `fileName` — not the ingest-time `filter`
 metadata object used for access control (§1.5).
