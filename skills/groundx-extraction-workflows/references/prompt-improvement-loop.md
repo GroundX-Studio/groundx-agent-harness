@@ -5,6 +5,11 @@ Before any command here creates local output, read [`local-artifact-closeout.md`
 Use this guide when extraction output is missing, wrong, or weaker than the expected
 quality bar.
 
+**Testing a prompt on a completed document?** [Replay one step](#replay-one-custom-step).
+`workflows.replay` runs one extraction step without
+processing the whole file again. Inspect `outputs`. If a choice looks wrong,
+use `explain_fields` in a separate call to ask the model why it chose that value.
+
 For current live runs, score the raw GroundX `get_extract` response captured as
 `output.json`. Treat X-Ray as diagnostic evidence, not as a second output or an input
 for local reconstruction.
@@ -22,8 +27,12 @@ One loop is:
 3. Compare source evidence, expected answer, raw `get_extract` output, and X-Ray evidence.
 4. Source-adjudicate disagreements before changing YAML.
 5. Classify the miss.
+   If a custom extraction prompt is responsible, replay the original YAML
+   on the saved input. Check any explanation against the source.
 6. Change one prompt or one group rule.
 7. Compile and inspect the prompt diff.
+   For a replay comparison, test the edit on the same chunk or page with
+   explanations off. Check all fields, including previously correct ones.
 8. Run or rescore.
 9. Score the result.
 10. Record artifacts, accuracy delta, and the next decision.
@@ -101,12 +110,79 @@ same reason, fix the shared group rule and record that decision.
 Choose the cheapest valid verification:
 
 - If only expected-answer mapping changed, rescore existing output.
-- If YAML prompts changed, run server validation, register, and run the workflow again.
+- For a prompt edit, run server validation. To test one step, use replay below.
+- For final scoring, register and rerun only with separate authorization.
+  Score the new raw `get_extract` result.
 - If raw X-Ray already proves the platform missed source evidence, do not keep
   rewriting prompts.
 
 Inspect captured rendered request evidence before judging prompt propagation. A YAML
 edit that does not reach the model request cannot improve extraction.
+
+### Replay one custom step
+
+Use the public Python SDK with an authenticated `gx` client and the `document_id`
+of a completed document the account owns. Replay is on by default. If the SDK
+lacks `workflows.replay` or the server denies access, stop and report the blocker.
+Never ingest, change a workflow or use private tools as a fallback.
+
+Use the default GroundX engines. Replay rejects workflow and step engine
+overrides to preserve server image and token limits. If the original YAML
+requires an override, stop and report that the baseline cannot be replayed.
+
+Choose one routed custom extraction step and one zero-based chunk index in
+the parent X-Ray. Index 12 selects only that chunk for a chunk step, or the
+whole containing page for a page-section step. GroundX reconstructs the step
+from saved evidence, including earlier results. It leaves the saved workflow
+and extract unchanged.
+
+Send the contents of your local v1 YAML file. Run the original prompt
+first with the `explain_fields` line removed.
+To investigate a wrong value, run the example as shown. Replace `extract_invoice`,
+`total_due` and index `12` with the step, YAML field and chunk from your document.
+
+```python
+from pathlib import Path
+
+if not callable(getattr(gx.workflows, "replay", None)):
+    raise SystemExit("Replay is unavailable in this GroundX SDK.")
+
+result = gx.workflows.replay(
+    document_id=document_id,
+    yaml=Path("prompt.yaml").read_text(encoding="utf-8"),
+    step="extract_invoice",
+    chunk_indices=[12],
+    explain_fields=["total_due"],
+    request_options={"max_retries": 0},
+)
+replay = result.replay
+print(replay.status, replay.outputs, replay.explanations)
+print(replay.process_id, replay.step, replay.chunk_indices, replay.page_numbers)
+```
+
+If `total_due` has `workflow_output_key: amount`, look for `amount` in both
+`outputs` and `explanations`. For a list, match rows by position. If the model
+cites a subtotal, check the page and try a rule such as "Use the amount
+labeled Total Amount Due. Exclude the subtotal."
+
+Explanations change the prompt for the whole step. **Omit `explain_fields`
+from both comparison runs.** Change only the target instructions and rerun
+on the same document and index. Compare `result.replay.outputs` only when
+both runs completed on the same document with matching `process_id`, `step`,
+`chunk_indices` and `page_numbers`. If any differ, report the mismatch and
+stop. Start a new comparison on matching input. Check the target field,
+previously correct values, repeated rows, nulls and empty lists.
+
+Report `xray_reconstruction` as a new response to input rebuilt from X-Ray.
+It cannot establish what the model originally saw or prove final accuracy.
+Unmeasured usage is unknown.
+
+- `skipped` means the step made no model call. Stop without scoring it.
+- For 400, correct the named input. For 401, 403 or 404, check access and
+  the document ID. For 409, report the missing or incompatible saved context.
+- For 429 or server errors, stop and report the error. A timeout can follow
+  model execution. Keep SDK retries off for replay only (TypeScript request
+  options `{ maxRetries: 0 }`).
 
 ## Source-adjudicate before scoring
 

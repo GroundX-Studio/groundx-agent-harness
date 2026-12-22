@@ -157,6 +157,10 @@ Only tighten the YAML or wrappers after that inspection. Re-ingest only when the
 workflow prompt changed; use captured X-Ray for local comparison and debugging
 when possible.
 
+If the extraction prompt needs a change, [replay that step](prompt-improvement-loop.md#replay-one-custom-step)
+with the original and edited YAML. Inspect the returned values. A change to
+reconciliation or QA needs a separate test of that stage.
+
 ## 6. Migration To The Future Path
 
 This today path is deliberately close to the future `groundx-python/extract`

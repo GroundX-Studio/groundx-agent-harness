@@ -27,6 +27,10 @@ process: locate source evidence, write reusable prompt rules, validate with the
 server, run,
 source-adjudicate misses, and improve one change at a time.
 
+If the document has already been processed, [replay the step](prompt-improvement-loop.md#replay-one-custom-step)
+to test the draft without deploying it. Inspect the returned values and ask
+for explanations in a separate call.
+
 ## 2. Design Final Groups First
 
 Read `2_schema_design.md` and `prompt-quality.md`.

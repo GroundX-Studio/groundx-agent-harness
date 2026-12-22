@@ -16,6 +16,12 @@ description: >
 Start with the fields you want to extract. The [utility invoice](examples/utility-invoice/prompt.yaml)
 and [insurance claim](examples/insurance-claim/prompt.yaml) examples show how to define those fields in YAML.
 
+**Testing a prompt on a completed document?** [Replay one custom step](references/prompt-improvement-loop.md#replay-one-custom-step)
+with `workflows.replay`. It is faster than processing the whole file again.
+Show the returned values. To see why the model chose a value, request
+`explain_fields` in a separate call. If a requested replay is unavailable,
+report why. Never deploy or ingest as a fallback.
+
 For page classification, use [boolean flags](examples/page-routing/prompt.yaml) when several extractors can apply,
 or [a numeric form code](examples/numeric-page-routing/prompt.yaml) when just one applies.
 For multiple invoices or employees in one PDF, see [combined PDFs](references/3_prompt_pipeline.md#combined-pdfs).
@@ -110,6 +116,8 @@ For protected source assets, QC links and raw capture, read `references/4_sdk_in
    human-review notes, map them into runner-shaped JSON before scoring.
 11. Iterate one field at a time with `references/prompt-improvement-loop.md`; inspect
    X-Ray before tightening prompts when accuracy stalls or a field is wrong.
+   For a prompt edit, compare both versions on the same saved input with
+   explanations off. Confirm final accuracy with an authorized full extraction.
 
 ## What This Skill Produces
 

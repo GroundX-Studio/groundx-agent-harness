@@ -4,6 +4,10 @@ Use this when you write or review GroundX workflow prompts, including full
 `prompt` overrides, `additionalContext`, search-query rewrites, document
 processing prompts, and retrieval metadata prompts.
 
+For extraction fields, see [Extraction Prompts](#7-extraction-prompts).
+On a completed document, [replay one custom step](../../groundx-extraction-workflows/references/prompt-improvement-loop.md#replay-one-custom-step)
+to inspect its values and ask why the model chose them.
+
 ## 1. Good Prompt Standard
 
 A good prompt is short, direct, and easy to test. It tells the model exactly:

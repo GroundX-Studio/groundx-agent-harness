@@ -7,6 +7,12 @@ customer extractions. Complements `references/9_testing_methodology.md`,
 which covers verifying that changes work in the first place — debugging
 is what you reach for when a test reveals a problem.
 
+For a wrong field, compare the source, the saved step output and `get_extract`.
+[Replay the step](prompt-improvement-loop.md#replay-one-custom-step) to inspect a fresh
+response. Use `explain_fields` to ask why the model picked a value. Check its
+answer against the page. If the saved step had the right value and the final
+JSON lost it, trace the later processing before editing the prompt.
+
 ## 10.0 Currency first
 
 When observed behavior contradicts what this skill documents (the SDK rejects
