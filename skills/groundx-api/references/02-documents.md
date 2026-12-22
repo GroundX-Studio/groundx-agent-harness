@@ -198,26 +198,30 @@ Save `processId` and poll §5 until `status` is `complete`.
 
 ## 3. Local files — SDK ingest, MCP tool, or pre-signed upload service
 
-The direct REST endpoint `POST /v1/ingest/documents/local` accepts
-`multipart/form-data` (a `blob` file part plus a `metadata` JSON part), but it is
-limited to 8 MB per file, one file per call, and does not support callbacks. **Note:**
-the SDKs currently send `application/json` to this endpoint and will not work as
-written; the multipart-only requirement needs to be reflected in the OpenAPI / Fern
-config first before the SDKs can call it. This REST endpoint is not exposed as an MCP
-tool either.
+Prefer `client.ingest()` for local files or `client.ingest_directory()` for a
+directory in Python. Both upload the bytes to a presigned URL and submit the
+hosted URL for remote ingest (§2). Remote file and batch limits apply.
 
-For local files in application code, prefer the Python SDK `client.ingest()` or
-`client.ingest_directory()` methods. They handle the pre-signed upload flow
-automatically, then submit the hosted URL to `document_ingestremote` (§2). An MCP host
-that can read the local file and perform an HTTP PUT itself (not every MCP client can)
-has a dedicated tool for the presign step, `document_uploadlocal` — see the
+For small files, `POST /v1/ingest/documents/local` also accepts either format.
+
+- **JSON** (`application/json`). Send an array with one object per file, even
+  for a single file. Each object pairs a base64 `blob` with `metadata` containing
+  `bucketId`, `fileName` and `fileType`. Python’s `client.documents.ingest_local()`
+  encodes bytes automatically. Pass a base64 string to TypeScript’s
+  `client.documents.ingestLocal()`.
+- **Multipart** (`multipart/form-data`). Send a JSON `metadata` part and a binary
+  `blob` file part.
+
+Omit `metadata.sourceUrl` when sending bytes. A conflicting URL or invalid base64
+returns HTTP 400. The request size limit applies to the entire encoded batch.
+For HTTP 413, larger files or callbacks, use the presigned upload flow in
+[Ingest patterns](../guides/02-ingest-patterns.md) §5.
+
+MCP does not expose the inline endpoint. If the host can read the file and
+issue an HTTP PUT, use `document_uploadlocal` to get the upload URL, PUT the
+bytes, then call `document_ingestremote` with the hosted URL. See the
 `groundx-mcp` skill's `references/02-default-tools.md` §2b and
-`references/05-workflows.md` §4.1. If you are calling REST directly, use the same
-pre-signed URL pattern manually: upload to GroundX-hosted storage via the pre-signed
-URL service, then submit the resulting hosted URL to `document_ingestremote`. All
-three paths avoid the 8 MB cap and the one-file-per-call constraint, and give the same
-25–50 MB file size limit and 50-file batch capacity as remote ingest. See §5 and §13 in
-02-ingest-patterns.md for the manual and SDK flows.
+`references/05-workflows.md` §4.1.
 
 ### Upload URL issuance
 
