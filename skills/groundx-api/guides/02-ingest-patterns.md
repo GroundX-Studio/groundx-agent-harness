@@ -16,15 +16,11 @@ The right method depends on which client is doing the ingesting.
 
 ### 1.1 From the Python SDK
 
-Use only `client.ingest()` or `client.ingest_directory()` (full reference in §13).
-For public Python docs and customer-facing Python examples, use `client.ingest()`
-with `Document(...)`. Do not call lower-level methods such as
-`client.documents.ingest_remote()` or `client.documents.ingest_local()` from public
-Python docs or application code — they are not part of the supported Python SDK
-surface.
-These are the preferred ingest paths for application code: they automatically handle
-the pre-signed upload flow for local files and still land on the same remote / hosted
-file limits described in §3.
+Prefer `client.ingest()` for files and `client.ingest_directory()` for directories
+(§13). They handle presigned uploads automatically. For public Python docs and
+customer-facing examples, use `client.ingest()` with `Document(...)`. Reserve
+`client.documents.ingest_remote()` and `client.documents.ingest_local()` for
+operation-level references.
 
 | Method | Use when |
 |---|---|
@@ -47,15 +43,15 @@ operation directly.
 | Pre-signed upload → `document_ingestremote` | Files are on the local filesystem — see §5 |
 | `document_crawlwebsite` | Ingest content from a website |
 
-The direct REST endpoint `POST /v1/ingest/documents/local` accepts
-`multipart/form-data`, but it is limited to 8 MB per file, one file per call, and no
-callbacks, and is not exposed as an MCP tool. For local files, use the pre-signed
-upload service instead (§5): upload the file to GroundX-hosted storage, then submit the
-returned URL to `document_ingestremote`. This gives the same 25–50 MB file size limit
-and 50-file batch capacity as remote ingest. An MCP host that can read the local file
-and perform an HTTP PUT itself (not every MCP client can) drives the presign step with
-the `document_uploadlocal` tool (`groundx-mcp` skill); if you're calling from the
-Python SDK, prefer §1.1 — the SDK handles the pre-signed upload and ingest call for you.
+For small files, `POST /v1/ingest/documents/local` accepts a JSON array of
+base64 blobs with metadata or `multipart/form-data`. See
+[Document operations](../references/02-documents.md) §3 for both formats.
+If the encoded request exceeds the size limit (HTTP 413), use a presigned
+upload (§5) and ingest the hosted URL.
+
+MCP hosts that can read a local file and perform an HTTP PUT can request a
+presigned URL with `document_uploadlocal`, upload the bytes, then call
+`document_ingestremote`. MCP does not expose the inline REST endpoint.
 
 ## 2. Supported file types
 
@@ -87,10 +83,9 @@ table.
 | Remote / hosted file | 25 MB | 50 MB |
 | Concurrent files per batch | 50 | 50 |
 
-These limits apply to `document_ingestremote`. Files uploaded via the pre-signed URL
-service (§5) are hosted by GroundX and ingested as remote documents, so they follow
-the same limits — not the 8 MB constraint that the direct
-`/v1/ingest/documents/local` REST endpoint imposes.
+These limits apply to `document_ingestremote`, including files uploaded to
+GroundX with a presigned URL (§5). Inline uploads (§1.3) must fit in a single
+API request, including metadata and encoding overhead.
 
 **Document-type specific limits:**
 
