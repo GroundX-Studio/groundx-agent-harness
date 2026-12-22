@@ -13,6 +13,12 @@ Python SDK submit the exact authored YAML to:
 - `workflows.create(name=..., yaml=...)`
 - `workflows.update(id=..., name=..., yaml=...)`
 
+To test a prompt before `create` or `update`, pass the YAML text to
+[`workflows.replay`](prompt-improvement-loop.md#replay-one-custom-step) with a completed
+document ID, step name and one chunk index. Read `result.replay.outputs`.
+For a separate explanation, pass `explain_fields` and read `result.replay.explanations`.
+Replay leaves the stored workflow unchanged.
+
 Do not build, normalize, repair, or recompile workflow JSON locally. Never
 derive roles, routes, relationships, prompts, aliases, or defaults from group
 names. Save the server response as `workflow.json` for evidence only.

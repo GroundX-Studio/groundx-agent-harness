@@ -4,6 +4,12 @@ Use this guide before writing or tightening extraction prompts. A good prompt ma
 agent choose the right source value across many document layouts, not just the current
 sample.
 
+Choose a sample with a plausible wrong answer, such as a subtotal next to
+the amount due. Put the printed label in `identifiers` and the selection rule
+in `instructions`. [Replay the step](prompt-improvement-loop.md#replay-one-custom-step)
+on a saved sample. Check which amount the model returned and, if needed, ask
+it to explain the choice. Test the same rule on another layout.
+
 ## Good Prompt Checklist
 
 A good extraction prompt is:

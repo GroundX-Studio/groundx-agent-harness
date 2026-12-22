@@ -4,6 +4,9 @@ How the YAML becomes the actual text the LLM receives. Read this when
 designing a new group, choosing between extraction shapes, or debugging
 why a field is or is not producing output.
 
+To inspect a custom extraction step before saving an edit, [replay it](prompt-improvement-loop.md#replay-one-custom-step)
+on a completed document. Request an explanation separately if a value looks wrong.
+
 ## 1. Overview
 
 ```

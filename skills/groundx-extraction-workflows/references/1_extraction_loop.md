@@ -8,6 +8,10 @@ single-file at the YAML layer, delegates execution to the GroundX API
 validated and registered by the same server compiler, then applied to the same
 document.
 
+For a prompt edit on a completed document, [replay one step](prompt-improvement-loop.md#replay-one-custom-step)
+to inspect its values and request an explanation. Use the full workflow
+below for new documents and final accuracy checks.
+
 ## 1. Overview
 
 ```
@@ -266,9 +270,11 @@ the explicit offline compatibility path in `5_validation.md`.
 
 For every FAIL or WARN, identify the YAML field or group rule that produced it.
 Use `prompt-improvement-loop.md`: source-adjudicate the disagreement, classify
-the miss, make one prompt or group-rule change, run §3.2 again to produce a new
-`workflow.json`, then re-run §3.3 (with `workflow_update` instead of
-`workflow_create`) and §3.4.
+the miss and make one prompt or group-rule change. To test a custom step on a
+completed document, follow the replay instructions there. A replay request
+does not authorize a workflow update or ingest. For an authorized full run,
+repeat §3.2 to produce a new `workflow.json`, then §3.3 (with `workflow_update`
+instead of `workflow_create`) and §3.4.
 
 The most common iteration patterns:
 

@@ -18,6 +18,8 @@ For protected source assets, QC links and raw capture, read [`4_sdk_integration.
 4. Draft or revise YAML with `16_prompt_writing.md`, `prompt-quality.md`,
    `prompt-improvement-loop.md`, `2_schema_design.md`, and `3_prompt_pipeline.md`.
 5. Validate with the server (`gx.workflows.validate`).
+   For a prompt edit on a completed document, [replay the step](prompt-improvement-loop.md#replay-one-custom-step)
+   before deployment. Inspect the values and request explanations separately.
 6. Use `deploy.md` and `templates/deploy_workflow.py` for deploy-only local SDK
    execution, or `templates/run_extraction.py` for a full local run.
 7. Route interactive platform execution to `groundx-api`.
@@ -34,6 +36,7 @@ For protected source assets, QC links and raw capture, read [`4_sdk_integration.
 | New customer pilot, sample-set requirements, expected-answer readiness, API handoff expectations | `customer-onboarding.md`, then `1_extraction_loop.md` |
 | Optional OpenSpec structure for serious pilots | `openspec-pilots.md` |
 | Authoring or revising YAML schema | `16_prompt_writing.md`, `prompt-quality.md`, `2_schema_design.md` |
+| Replay one custom step on saved X-Ray and compare prompt edits without deployment | `prompt-improvement-loop.md` |
 | Improving prompts after misses or reviewer feedback | `prompt-improvement-loop.md`, then `16_prompt_writing.md` |
 | Choosing custom workflow steps and preserving RAG while extracting | `3_prompt_pipeline.md` |
 | Estimating request fanout before live ingest; choosing chunk versus page-section execution | `2_schema_design.md`, `3_prompt_pipeline.md`, `templates/estimate_workflow_requests.py` |

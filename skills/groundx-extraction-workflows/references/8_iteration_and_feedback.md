@@ -16,6 +16,9 @@ A typical customer onboarding has three phases:
 2. **Iterate**: validate source YAML, register workflow, ingest, extract, then
    compare. Use `prompt-improvement-loop.md` to source-adjudicate, classify the
    miss, change one prompt or group rule, and check for regressions. Repeat.
+   For a prompt edit on a completed document, [replay one step](prompt-improvement-loop.md#replay-one-custom-step)
+   before repeating the full run. Inspect the response and ask for an
+   explanation separately. Compare both prompts with explanations off.
 3. **Finalize** — once accuracy meets the bar, the YAML is locked.
    Decide what feeds back into the skill so the next customer's run
    starts from a stronger position.
@@ -50,8 +53,8 @@ minimal mapping record.
 
 ### 2.1 Default: 2 iterations max per working session
 
-Cost discipline matters because each iteration re-ingests the
-document, consuming time and platform budget. Patterns that resist
+A full run processes the document again. Replay saves time by testing
+one step, but each replay can still make a model call. Patterns that resist
 2 rounds of prompt tightening usually need more than another prompt
 tweak — they may indicate platform limitations, ambiguous ground
 truth, or a structural rethink of the schema.

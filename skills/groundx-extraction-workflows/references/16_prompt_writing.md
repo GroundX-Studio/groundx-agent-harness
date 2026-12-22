@@ -3,6 +3,12 @@
 This is the first prompt-authoring reference for extraction work. It explains the whole
 process first, then routes to the detailed prompt quality and improvement loop guides.
 
+Pick a sample with two plausible answers, such as a signature date and
+an effective date. Write the rule that distinguishes them. On a completed
+document, [replay the step](prompt-improvement-loop.md#replay-one-custom-step)
+to test the rule before saving it. Inspect the returned fields and ask the
+model to explain an unexpected choice in a separate replay.
+
 ## High-quality extraction process
 
 1. Read the source schema, field catalog, manifest, expected answers, and sample
@@ -168,8 +174,12 @@ When a value is wrong:
    hosted identity/relationship behavior, or another platform behavior.
 3. Change one thing.
 4. Recompile and compare the prompt diff before re-running.
+   For a custom extraction step, replay both versions on the same saved
+   input with explanations off. Check the other fields for regressions.
 5. Run or rescore, then record whether the change improved accuracy or caused a
    regression.
+   Rescore existing output if only the answer key changed. Confirm a prompt
+   change with an authorized full extraction before reporting final accuracy.
 
 Do not tune prompts to match an expected answer until the source document proves that
 expected answer is correct.

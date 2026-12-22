@@ -6,6 +6,11 @@ implementation or the compiler internals.
 
 ## Plain-Language Flow
 
+Near the top, show how to [test a prompt with replay](prompt-improvement-loop.md#replay-one-custom-step)
+if the reader already has a completed document. Explain that running one step
+is faster than processing the whole file. Show the returned values and how to
+ask the model why it chose one.
+
 Teach the path in this order:
 
 1. Show the JSON the application should receive.
@@ -24,6 +29,8 @@ Teach the path in this order:
 10. Improve the smallest coherent YAML policy that explains a demonstrated
     instruction problem. Check previously correct values and missing or extra
     records as well as the reported error.
+    Compare prompt edits on the same saved input with explanations off.
+    Confirm the final JSON with a full extraction.
 
 Teach customers to define one output record and distinguish repeated observations
 from separate records. Use general examples such as claim items or schedules.
