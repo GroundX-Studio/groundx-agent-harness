@@ -9,6 +9,7 @@ field availability should be answered from this table first.
 
 | Surface | Version | Field or behavior | Guidance |
 | --- | --- | --- | --- |
+| Document list, lookup and detail | REST contract, December 2026; SDK release unverified | Optional `manualExtraction` boolean | Reports manual routing independently of completion and delivery. See [Documents](../references/02-documents.md#manual-extraction-routing). |
 | Search MCP | Current | `search_content` result fields | MCP search should match REST search fields for the same request, indexed result, and verbosity. Do not describe MCP search as a reduced six-field surface. |
 | Search results | SDK 3.5.4 | `search.results[*].fileSummary` | Inline document-level summary on each result. Prefer this for search-result cards and RAG enrichment when present. |
 | Search results | SDK 3.5.4 | `search.results[*].sectionSummary` | Inline section-level context on each result. Prefer this for source-card subtitles and result explanation when present. |

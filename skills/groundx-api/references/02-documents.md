@@ -652,6 +652,22 @@ X-API-Key: YOUR_API_KEY
 `statusMessage`, `searchData`, `filter`, `sourceUrl`, `textUrl`, `xrayUrl`, and `llmUsage`
 (LLM token usage for the latest processing run, see §10.2).
 
+### Manual extraction routing
+
+Document list, lookup and detail responses may include `manualExtraction`:
+
+| Value | Meaning |
+| --- | --- |
+| `true` | GroundX selected manual extraction. |
+| `false` | GroundX did not select manual extraction, including a current run without a routing record. |
+| Omitted | The routing method is unavailable. Do not treat omission as false. |
+
+Routing does not establish completion or delivery. Check `extractionReady`
+for final extraction availability and `deliveryStatus` for delivery.
+
+Older servers and ingest-progress responses may omit this field. Verify
+support in the installed SDK before using a generated property.
+
 ### 10.1 Two `processId`s — what each one tracks
 
 The name `processId` (Python: `process_id`) appears twice in the API surface and the
