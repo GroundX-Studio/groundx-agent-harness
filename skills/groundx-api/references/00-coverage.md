@@ -82,6 +82,9 @@ _No individual operations — cross-cutting content._
 | ✓ | `workflow_remove_from_id` | `DELETE /v1/workflow/relationship/{id}` |
 | ✓ | `workflow_update` | `PUT /v1/workflow/{id}` |
 | ✓ | `workflow_validate` | `POST /v1/workflow/validate` |
+| ✓ | REST/SDK only, excluded from customer MCP | `POST /v1/workflow/replay` |
+
+For replay inputs and limits, see [Replay one custom step](../../groundx-extraction-workflows/references/prompt-improvement-loop.md#replay-one-custom-step).
 
 ## 07-customer-and-keys.md
 
