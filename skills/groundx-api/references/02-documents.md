@@ -652,6 +652,27 @@ X-API-Key: YOUR_API_KEY
 `statusMessage`, `searchData`, `filter`, `sourceUrl`, `textUrl`, `xrayUrl`, and `llmUsage`
 (LLM token usage for the latest processing run, see §10.2).
 
+**X-Ray and extraction results**
+
+| Result | JSON with the Python SDK | File URL | Parquet rows |
+| --- | --- | --- | --- |
+| X-Ray | `client.documents.get_xray(document_id)` | `xrayUrl` (Python `xray_url`) | One per top-level chunk |
+| Extraction | `client.documents.get_extract(document_id)` | `textUrl` (Python `text_url`) | One per top-level object, with nested structs and lists |
+
+Both operations return JSON by default. Python and TypeScript SDKs support
+Parquet starting in 4.2.7.
+
+| Result | Python (bytes) | TypeScript (binary response) |
+| --- | --- | --- |
+| X-Ray | `client.documents.get_xray(document_id, format="parquet")` | `await client.documents.getXray(documentId, { format: "parquet" })` |
+| Extraction | `client.documents.get_extract(document_id, format="parquet")` | `await client.documents.getExtract(documentId, { format: "parquet" })` |
+
+For REST, set `format=parquet` in the query. For MCP, add `"format": "parquet"`
+to `args` to receive an embedded resource.
+
+If the result is too large, get the file URL from `client.documents.get(document_id)`
+or `Document_get`. Follow the [download instructions](13-file-access.md#read-share-and-refresh-saved-assets).
+
 ### Manual extraction routing
 
 Document list, lookup and detail responses may include `manualExtraction`:
@@ -936,12 +957,14 @@ for the documentId you provided`) for every document, regardless of `processLeve
 `processLevel: full` produces the X-Ray (§16) but **does not** produce extractions on
 its own.
 
-The response is a JSON object or an array of objects. With X-Ray
+The default JSON response is an object or an array of objects. With X-Ray
 `documentParts`, result `i` belongs to part `i` in original page order. A
 shared cover contributes no extra result. Other workflows may return flat
 rows. See [combined PDFs](06-workflows.md#combined-pdfs).
 
-Use `groundx:ingest` for MCP. Check `outputSchema` and read
+For Parquet or large extractions, see §10.
+
+Use `groundx:ingest` for MCP. For JSON, check `outputSchema` and read
 `structuredContent` when present. On older protocols parse an array from
 the JSON text block once.
 
@@ -968,8 +991,8 @@ X-API-Key: YOUR_API_KEY
 ## 16. document_getxray / GET /v1/ingest/document/xray/{documentId}
 
 Retrieve X-Ray data for a document. X-Ray is a detailed structural analysis produced
-during ingest. The response is a freeform JSON object. The document object returned by
-`document_get` (§10) includes a `xrayUrl` field pointing to the full X-Ray payload.
+during ingest. The default response is a freeform JSON object. For Parquet or
+large X-Rays, see §10.
 
 For a classified PDF inspect `customDocumentOutputs["doc-classify"]._workflowResult.value.combined`.
 Only `documentParts` confirms a split. Each entry has inclusive, one-based

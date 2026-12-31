@@ -1,7 +1,7 @@
 # File access through MCP
 
-Use MCP to set file permissions, request upload URLs and create temporary links.
-File bytes do not pass through MCP. The host downloads or uploads them over HTTP.
+Use MCP to retrieve X-Rays and extractions, set file permissions, request
+upload URLs and create temporary links.
 
 ## Discover the operations
 
@@ -13,13 +13,13 @@ same bucket upload service when a bucket ID is supplied.
 
 Pass the examples below to `call_operation`. Path and body fields go in `args`;
 keep document arrays and asset selectors nested. Do not add a `body` wrapper.
-Never put credentials in `args`. An MCP OAuth token cannot authenticate file reads.
+Never put credentials in `args`. MCP OAuth covers tool calls only.
 
 | Operation | Required scope |
 | --- | --- |
 | `Customer_get`, `Bucket_get` | `groundx:read` |
 | `Customer_update`, `Bucket_create`, `Bucket_update`, `Buckets_fileUpload` | `groundx:write` |
-| `Document_ingestRemote`, `Document_update`, `Document_get`, `Documents_fileLink`, `Document_retryFailedStage` | `groundx:ingest` |
+| `Document_ingestRemote`, `Document_update`, `Document_get`, `Document_getXray`, `Document_getExtract`, `Documents_fileLink`, `Document_retryFailedStage` | `groundx:ingest` |
 | `Search_content`, `Search_documents` | `groundx:write` |
 | `APIKey_list`, `APIKey_update`, `APIKey_delete` | `groundx:admin` |
 
@@ -88,8 +88,8 @@ belongs to a public bucket:
 
 The **201** reply contains `{uploadId, uploadUrl, hostedUrl, expiresAt, method, headers}`.
 The host PUTs the local file to `uploadUrl` with exactly the returned headers.
-Do not send GroundX credentials to storage. A host limited to MCP calls needs a
-file-capable host or an application upload route; no binary MCP tool exists.
+Do not send GroundX credentials to storage. If the host cannot PUT a local
+file, use an application upload route.
 
 Then submit the returned `hostedUrl`:
 
@@ -109,7 +109,29 @@ protected upload expires, request another link and upload again. Never retry
 through a public or hosted broker. Both public and protected uploads use this
 deployment's configured API and storage, including on-prem.
 
+## Get an X-Ray or extraction
+
+Pass the document ID to `call_operation`. Use `Document_getXray` for an X-Ray
+or `Document_getExtract` for an extraction. Both return JSON by default.
+
+```json
+{"operationId":"Document_getXray","args":{"documentId":"9f7c11a6-24b8-4d52-a9f3-90a7e70a9e49","format":"parquet"}}
+```
+
+With `"format":"parquet"`, save the embedded resource's `blob` as a binary file.
+Decode Base64 once if the client returns the blob as text.
+
+If the result is too large or the client cannot save embedded resources, use
+`Document_get` to get `xrayUrl` or `textUrl` (extraction). GET the URL without
+`kind`. Protected URLs require an authorized `X-API-Key` header.
+
+For Parquet, set `format=parquet` on the GroundX file URL or GroundX share link
+and keep existing query parameters. Use signed storage URLs unchanged.
+
 ## Share a file or page
+
+One document ID can have several files. Set `asset.kind` to choose which one
+to share. This example shares page 2.
 
 ```json
 {"operationId":"Documents_fileLink","args":{"documentId":"DOCUMENT_ID","asset":{"kind":"page","pageNumber":2},"expiresInSeconds":60,"requireAuthentication":true}}
@@ -117,16 +139,19 @@ deployment's configured API and storage, including on-prem.
 
 The **200** reply is `{url, expiresAt}`. Set `requireAuthentication` to true when the
 recipient must use current credentials for the owning GroundX account. False
-allows anyone with the link to read it. Omit the field for existing storage-signed
-sharing, which also needs no GroundX key. Both explicit choices enforce expiry:
+allows anyone with the link to read it. Omitting the field also allows anonymous
+access. All links expire:
 a valid key cannot rescue an expired link. Other URLs and the stored file are
 unaffected. The requested lifetime cannot exceed the policy's maximum.
 
 The caller must own the saved file. Select `source`, `xray` or `extract` by kind.
 Select a `page` with its one-based `pageNumber` and optional `corrected` flag.
 Select a `crop` with either `chunkId` or one-based `pageNumber` plus zero-based
-`chunkIndex`. Do not supply arbitrary URLs or object keys. Raw X-Ray sharing
-covers its JSON only, not the referenced files.
+`chunkIndex`. Do not supply arbitrary URLs or object keys. On supported deployments,
+a GroundX X-Ray share includes the original file, page images and crops in
+JSON and Parquet. Each link inherits the share's expiration and authentication
+requirement. Recipients of authenticated shares use their own authorized key.
+Older single-file grants and direct storage links cover only the selected file.
 
 Keep authenticated downloads on a backend with `X-API-Key` and, for delegation,
 `X-Customer-Key`. Never put keys in URLs, browser code or tool arguments. Use only

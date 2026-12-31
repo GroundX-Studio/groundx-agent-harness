@@ -13,7 +13,7 @@ Choose the API base in `01-auth.md`. Use `X-API-Key` for API calls and protected
 file reads. Delegated Partner calls also use `X-Customer-Key` to select the owner.
 Keep credentials on the backend. Never put keys in URLs, browser code or ingest
 metadata. Send them only to configured HTTPS GroundX hosts, without redirects.
-An MCP OAuth token cannot authenticate a file download.
+MCP OAuth covers tool calls. A direct GET to a protected URL requires `X-API-Key`.
 
 Check that the server supports an operation and that the installed SDK exposes
 its fields. Installing an SDK does not enable protection on the server. The
@@ -72,7 +72,10 @@ Example removal of a document's settings:
 
 ## Temporary sharing
 
-The owner calls `POST /v1/ingest/document/{documentId}/file-link`:
+A document ID can refer to several files. When creating a temporary link,
+use `asset.kind` to choose which file to share. This request shares the original.
+
+`POST /v1/ingest/document/{documentId}/file-link`
 
 ```json
 {
@@ -82,15 +85,16 @@ The owner calls `POST /v1/ingest/document/{documentId}/file-link`:
 }
 ```
 
-A `200` response contains `{url, expiresAt}`. Use the URL unchanged.
+A `200` response contains `{url, expiresAt}`. [Download the file](#read-share-and-refresh-saved-assets)
+before the link expires.
 
 | `requireAuthentication` | How the recipient reads the link |
 | --- | --- |
 | `true` | Supply current credentials for the owning account |
 | `false` | No key needed |
-| Omitted | Existing storage-signed sharing, with no GroundX key needed |
+| Omitted | No key needed |
 
-Explicit true/false links use the same signature and expiry checks. An expired
+GroundX links use the same signature and expiry checks. An expired
 link fails even with a valid key. Expiry affects that URL only; it does not delete
 the file or change its other URLs. A download already streaming may finish.
 
@@ -101,8 +105,12 @@ shorten older storage-signed links.
 
 An anonymous recipient can forward the link until it expires. Revoking an API key
 or changing policy does not revoke an existing storage-signed link. Authenticated
-gateway links check current owner access on every request. A raw X-Ray link shares
-only its JSON, not the files referenced inside it or a `view=links` presentation.
+gateway links check current owner access on every request. A new GroundX X-Ray share
+includes the original file, page images and crops in JSON and Parquet. These
+links expire with the share. Anonymous shares need no key. For authenticated
+shares, recipients use their own authorized key on every request. Verify that
+the deployment supports linked files. Older single-file grants and direct
+storage links cover only the selected file.
 
 Explicit true/false requires a signing key configured on the API and file service.
 Missing configuration returns 404 and leaves older links working. Key rotation
@@ -117,7 +125,7 @@ URLs or object keys.
 | File | `asset` |
 | --- | --- |
 | Original | `{"kind":"source"}` |
-| Raw X-Ray | `{"kind":"xray"}` |
+| X-Ray | `{"kind":"xray"}` |
 | Extraction output | `{"kind":"extract"}` |
 | Page | `{"kind":"page","pageNumber":2,"corrected":false}` |
 | Crop by chunk ID | `{"kind":"crop","chunkId":"SAVED_CHUNK_ID"}` |
@@ -154,9 +162,14 @@ Only an explicit `public` value lets clients skip protected-upload deadline chec
 Older replies without it keep those checks. This field does not grant read access.
 
 MCP sends the upload instructions as JSON; file bytes go directly from the host to
-storage. The host needs local-file and HTTP PUT access. No binary MCP tool exists.
+storage. The host needs local-file and HTTP PUT access.
 
 ## Read, share and refresh saved assets
+
+If you already have a file URL, send a GET request without `kind`. GroundX
+X-Ray and extraction URLs, including GroundX share links, return JSON by default.
+For Parquet, set `format=parquet` and keep any other query parameters.
+Use signed storage URLs unchanged.
 
 Saved public URLs need no key and have no expiry. Saved protected URLs need current
 owner credentials on every request and also have no expiry. GET, HEAD, ranges and
@@ -177,7 +190,7 @@ page and chunk IDs; request another exact `file-link` or repeat the authorized
 search when one expires. Refresh once, then report remaining access or file errors.
 Do not make a file public to fix an expired link.
 
-X-Ray GET `?view=links` returns fresh links for saved owned files. It needs owner
+A stable X-Ray URL with `view=links` returns fresh links for saved owned files. It needs owner
 authentication even for public files, rejects ranges and leaves stored JSON
 unchanged. Keep the raw X-Ray/extract when exact bytes matter; the refreshed view
 is not a replacement for raw evidence.
