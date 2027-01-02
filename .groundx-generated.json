@@ -1,7 +1,7 @@
 {
   "generatedBy": "groundx-studio-harness",
   "sourceRepository": "https://github.com/EyeLevel-ai/groundx-studio-harness",
-  "sourceCommit": "e7eefe87e9f4d0dbf30a5ee842c6f53213bdaa8a",
+  "sourceCommit": "5693b3cb21f89f7bf2e25720a09ea92c65ba1c55",
   "sourceDirty": false,
   "generatedBundlePath": "plugins/groundx-agent-harness",
   "generator": "scripts/sync-plugin.mjs",
@@ -10,5 +10,5 @@
   "releaseScriptSha256": "6dffa8076bc9de29ae55aa2b154e0f3cca8c38151a18a762824e7444bb6b6944",
   "harnessPolicy": "harness-policy.json",
   "harnessPolicySha256": "cd0c2e23668d9e1552ea659a02f7adfb644884c6b45737749c87327e97396b83",
-  "generatedAt": "2027-01-01T17:52:55.243Z"
+  "generatedAt": "2027-01-02T05:17:34.706Z"
 }
